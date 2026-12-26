@@ -1,0 +1,37 @@
+# 签名与密钥（绝不入库）
+rpk/sign/
+*.pem
+*.p12
+*.jks
+*.keystore
+keystore.properties
+
+# 第三方闭源 SDK（权利归小米；请用 tools/fetch-xms-sdk.sh 获取，不入库）
+android/libs/xms-wearable-lib*
+*.aar
+
+# 构建产物
+android/build/
+dist/
+rpk/dist/
+rpk/.build/
+*.apk
+*.rpk
+*.idsig
+
+# 依赖与缓存
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+rpkbuild/
+target/
+
+# 已废弃旧方案（AstroBox 插件 + Termux 轮询，v1.4.0 起不再使用，不留存于公开仓库）
+plugin_py/
+termux/
+
+# 本地环境
+local.properties
+*.log
+.DS_Store

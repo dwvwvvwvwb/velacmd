@@ -1,0 +1,64 @@
+<template>
+  <div class="pad">
+    <div class="row">
+      <div class="key" @click="press(1)"><text class="k">1</text></div>
+      <div class="key" @click="press(2)"><text class="k">2</text></div>
+      <div class="key" @click="press(3)"><text class="k">3</text></div>
+    </div>
+    <div class="row">
+      <div class="key" @click="press(4)"><text class="k">4</text></div>
+      <div class="key" @click="press(5)"><text class="k">5</text></div>
+      <div class="key" @click="press(6)"><text class="k">6</text></div>
+    </div>
+    <div class="row">
+      <div class="key" @click="press(7)"><text class="k">7</text></div>
+      <div class="key" @click="press(8)"><text class="k">8</text></div>
+      <div class="key" @click="press(9)"><text class="k">9</text></div>
+    </div>
+    <div class="row">
+      <div class="key ghost"></div>
+      <div class="key" @click="press(0)"><text class="k">0</text></div>
+      <div class="key" @click="emitDel"><text class="k">删</text></div>
+    </div>
+  </div>
+</template>
+
+<script>
+export default {
+  data: {},
+  press(n) { this.$emit("key", { num: String(n) }); },
+  emitDel() { this.$emit("delete"); },
+};
+</script>
+
+<style>
+.pad {
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.row {
+  flex-direction: row;
+  justify-content: center;
+  margin-top: 4px;
+}
+.key {
+  width: 54px;
+  height: 50px;
+  margin-left: 3px;
+  margin-right: 3px;
+  border-radius: 12px;
+  background-color: #2a2f3a;
+  align-items: center;
+  justify-content: center;
+}
+.k {
+  font-size: 28px;
+  font-weight: bold;
+  color: #ffffff;
+}
+.ghost {
+  background-color: transparent;
+}
+</style>

@@ -1,0 +1,315 @@
+<import name="pinpad" src="../../components/pinpad/pinpad.ux"></import>
+
+<template>
+  <div class="page">
+    <div class="toolbar">
+      <div class="backbtn" @click="back">
+        <text class="backtxt">返回</text>
+      </div>
+      <text class="title">设置</text>
+    </div>
+
+    <div class="section idle" if="{{mode === 'idle'}}">
+      <div class="row">
+        <text class="label">PIN 位数</text>
+        <text class="value">{{currentLen}} 位</text>
+      </div>
+      <input class="btn" type="button" value="修改密码/位数" @click="startChange"></input>
+
+      <div class="row second">
+        <text class="label">历史</text>
+        <div class="steprow">
+          <input class="step" type="button" value="-" @click="stepHist(-4)"></input>
+          <text class="stepnum">{{historyLimit}}</text>
+          <input class="step" type="button" value="+" @click="stepHist(4)"></input>
+        </div>
+      </div>
+      <text class="tip">范围 8–32，每次调整 4 条</text>
+
+    </div>
+
+    <div class="section" if="{{mode === 'verifyOld'}}">
+      <text class="hint">输入旧密码</text>
+      <div class="dots">
+        <div class="dot {{i < input.length ? 'on' : ''}}" for="{{i in dotsArr}}"></div>
+      </div>
+      <text class="msg">{{message}}</text>
+      <pinpad @key="onKey" @delete="onDel"></pinpad>
+    </div>
+
+    <div class="section" if="{{mode === 'chooseLen'}}">
+      <text class="hint">选择新密码位数</text>
+      <input class="btn big" type="button" value="4 位密码" @click="pickLen(4)"></input>
+      <input class="btn big" type="button" value="6 位密码" @click="pickLen(6)"></input>
+    </div>
+
+    <div class="section" if="{{mode === 'new1' || mode === 'new2'}}">
+      <text class="hint">{{mode === 'new1' ? '输入新密码' : '确认新密码'}}</text>
+      <div class="dots">
+        <div class="dot {{i < input.length ? 'on' : ''}}" for="{{i in dotsArr}}"></div>
+      </div>
+      <text class="msg">{{message}}</text>
+      <pinpad @key="onKey" @delete="onDel"></pinpad>
+    </div>
+  </div>
+</template>
+
+<script>
+import store from "../../common/store.js";
+import { sha256 } from "../../common/util.js";
+import router from "@system.router";
+
+export default {
+  data: {
+    mode: "idle",
+    currentLen: 6,
+    newLen: 6,
+    historyLimit: 16,
+    input: "",
+    new1: "",
+    salt: "",
+    hash: "",
+    message: "",
+  },
+  computed: {
+    curLen() {
+      return this.mode === "verifyOld" ? this.currentLen : this.newLen;
+    },
+    dotsArr() {
+      const n = this.curLen;
+      const arr = [];
+      for (let i = 0; i < n; i++) arr.push(i);
+      return arr;
+    },
+  },
+  async onInit() {
+    const cfg = await store.getJSON("pinConfig", null);
+    if (cfg) {
+      this.currentLen = cfg.len || 6;
+      this.newLen = this.currentLen;
+      this.salt = cfg.salt || "";
+      this.hash = cfg.hash || "";
+    }
+    this.historyLimit = this.$app.$def.historyLimit || 16;
+  },
+  startChange() {
+    this.mode = "verifyOld";
+    this.input = "";
+    this.message = "";
+  },
+  onKey(e) {
+    const n = this.curLen;
+    if (this.input.length >= n) return;
+    const d = e && e.detail !== undefined ? e.detail : e;
+    const num = d && d.num;
+    if (num === undefined || num === null) return;
+    this.input += num;
+    if (this.input.length === n) this.submit();
+  },
+  onDel() {
+    this.input = this.input.slice(0, -1);
+  },
+  submit() {
+    if (this.mode === "verifyOld") {
+      if (sha256(this.salt + this.input) === this.hash) {
+        this.mode = "chooseLen";
+        this.input = "";
+        this.message = "";
+      } else {
+        this.message = "旧密码错误";
+        this.input = "";
+      }
+    } else if (this.mode === "new1") {
+      this.new1 = this.input;
+      this.input = "";
+      this.mode = "new2";
+      this.message = "再次输入";
+    } else if (this.mode === "new2") {
+      if (this.input === this.new1) {
+        this.saveNew(this.input);
+        router.back();
+      } else {
+        this.message = "两次不一致";
+        this.input = "";
+        this.mode = "new1";
+      }
+    }
+  },
+  pickLen(n) {
+    this.newLen = n;
+    this.mode = "new1";
+    this.input = "";
+    this.message = "";
+  },
+  saveNew(pin) {
+    const salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    this.salt = salt;
+    this.hash = sha256(salt + pin);
+    this.currentLen = this.newLen;
+    store.setJSON("pinConfig", {
+      len: this.newLen,
+      salt: salt,
+      hash: this.hash,
+      fails: 0,
+      lockUntil: 0,
+    });
+  },
+  async stepHist(d) {
+    let v = this.historyLimit + d;
+    if (v < 8) v = 8;
+    if (v > 32) v = 32;
+    this.historyLimit = v;
+    this.$app.$def.historyLimit = v;
+    await store.set("historyLimit", v);
+    const h = await store.getJSON("history", []);
+    if (h.length > v) {
+      await store.setJSON("history", h.slice(0, v));
+    }
+  },
+  back() {
+    router.back();
+  },
+};
+</script>
+
+<style>
+.page {
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 64px 12px 52px 12px;
+  background-color: #0e1116;
+}
+.toolbar {
+  flex-direction: row;
+  align-items: center;
+  height: 44px;
+  margin-bottom: 8px;
+}
+.backbtn {
+  width: 56px;
+  height: 40px;
+  border-radius: 12px;
+  background-color: #2a2f3a;
+  justify-content: center;
+  align-items: center;
+}
+.backtxt {
+  font-size: 19px;
+  color: #f5f7fa;
+}
+.title {
+  font-size: 28px;
+  font-weight: bold;
+  color: #f5f7fa;
+  margin-left: 12px;
+}
+.section {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+}
+.idle {
+  align-items: stretch;
+  padding-left: 2px;
+  padding-right: 2px;
+}
+.row {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  height: 44px;
+}
+.second {
+  margin-top: 12px;
+}
+.label {
+  font-size: 24px;
+  color: #c8ced8;
+}
+.value {
+  font-size: 26px;
+  font-weight: bold;
+  color: #f5f7fa;
+}
+.btn {
+  height: 54px;
+  font-size: 23px;
+  color: #e6e6e6;
+  background-color: #2a2f3a;
+  border-radius: 12px;
+  margin-top: 8px;
+}
+.big {
+  width: 100%;
+  height: 72px;
+  font-size: 28px;
+}
+.steprow {
+  flex-direction: row;
+  align-items: center;
+}
+.step {
+  width: 38px;
+  height: 38px;
+  font-size: 24px;
+  color: #e6e6e6;
+  background-color: #2a2f3a;
+  border-radius: 10px;
+}
+.stepnum {
+  width: 54px;
+  font-size: 25px;
+  font-weight: bold;
+  color: #f5f7fa;
+  text-align: center;
+}
+.toggle {
+  width: 54px;
+  height: 40px;
+  font-size: 22px;
+  color: #aeb8c6;
+  background-color: #2a2f3a;
+  border-radius: 10px;
+}
+.toggle-on {
+  background-color: #1677ff;
+  color: #ffffff;
+}
+.tip {
+  font-size: 19px;
+  color: #7f8998;
+  text-align: center;
+  margin-top: 4px;
+}
+.hint {
+  font-size: 26px;
+  color: #f5f7fa;
+  text-align: center;
+  margin-top: 0px;
+}
+.dots {
+  flex-direction: row;
+  justify-content: center;
+  margin-top: 8px;
+}
+.dot {
+  width: 16px;
+  height: 16px;
+  margin-left: 7px;
+  margin-right: 7px;
+  border-radius: 8px;
+  background-color: #3a4150;
+}
+.on {
+  background-color: #ffffff;
+}
+.msg {
+  height: 28px;
+  font-size: 22px;
+  color: #aeb8c6;
+  text-align: center;
+  margin-top: 6px;
+  margin-bottom: 6px;
+}
+</style>

@@ -1,0 +1,208 @@
+<import name="pinpad" src="../../components/pinpad/pinpad.ux"></import>
+
+<template>
+  <div class="page">
+    <text class="title">{{titleText}}</text>
+    <div class="dots">
+      <div class="dot {{i < input.length ? 'on' : ''}}" for="{{i in dotsArr}}"></div>
+    </div>
+    <text class="msg">{{message}}</text>
+    <pinpad @key="onKey" @delete="onDelete" if="{{!locked}}"></pinpad>
+    <text class="locked" else="">{{lockedText}}</text>
+  </div>
+</template>
+
+<script>
+import store from "../../common/store.js";
+import { sha256 } from "../../common/util.js";
+import router from "@system.router";
+
+export default {
+  data: {
+    mode: "setup",
+    len: 6,
+    input: "",
+    confirmInput: "",
+    salt: "",
+    hash: "",
+    fails: 0,
+    lockUntil: 0,
+    locked: false,
+    lockedText: "",
+    message: "设置 6 位密码",
+    dotsArr: [0, 1, 2, 3, 4, 5],
+    lockTimer: null,
+  },
+  computed: {
+    titleText() {
+      return this.mode === "setup" ? "设置密码" : this.mode === "confirm" ? "确认密码" : "输入密码";
+    },
+  },
+  async onInit() {
+    try {
+      const cfg = await store.getJSON("pinConfig", null);
+      if (cfg && cfg.hash) {
+        this.mode = "verify";
+        this.len = cfg.len || 6;
+        this.salt = cfg.salt || "";
+        this.hash = cfg.hash || "";
+        this.fails = cfg.fails || 0;
+        this.lockUntil = cfg.lockUntil || 0;
+        this.message = "请输入密码";
+        this.checkLock();
+      }
+    } catch (e) {
+      // storage 异常时保持首次设置流程
+    }
+    const arr = [];
+    for (let i = 0; i < this.len; i++) arr.push(i);
+    this.dotsArr = arr;
+  },
+  checkLock() {
+    const now = Date.now();
+    if (this.lockUntil && now < this.lockUntil) {
+      this.locked = true;
+      this.updateLocked();
+      if (this.lockTimer) clearInterval(this.lockTimer);
+      this.lockTimer = setInterval(() => this.updateLocked(), 1000);
+    } else {
+      this.locked = false;
+      this.fails = 0;
+    }
+  },
+  updateLocked() {
+    const remain = Math.max(0, Math.ceil((this.lockUntil - Date.now()) / 1000));
+    if (remain <= 0) {
+      this.locked = false;
+      this.fails = 0;
+      this.message = "请输入密码";
+      if (this.lockTimer) { clearInterval(this.lockTimer); this.lockTimer = null; }
+      this.saveCfg();
+    } else {
+      this.lockedText = "已锁定 " + remain + "s";
+    }
+  },
+  onKey(e) {
+    if (this.locked) return;
+    if (this.input.length >= this.len) return;
+    const d = e && e.detail !== undefined ? e.detail : e;
+    const num = d && d.num;
+    if (num === undefined || num === null) return;
+    this.input += num;
+    if (this.input.length === this.len) this.submit();
+  },
+  onDelete() {
+    if (this.locked) return;
+    this.input = this.input.slice(0, -1);
+  },
+  submit() {
+    try {
+      if (this.mode === "setup") {
+        this.confirmInput = this.input;
+        this.input = "";
+        this.mode = "confirm";
+        this.message = "再次输入";
+      } else if (this.mode === "confirm") {
+        if (this.input === this.confirmInput) {
+          this.saveNew(this.input);
+          this.unlock();
+        } else {
+          this.message = "两次不一致，请重设";
+          this.input = "";
+          this.confirmInput = "";
+          this.mode = "setup";
+        }
+      } else {
+        if (sha256(this.salt + this.input) === this.hash) {
+          this.fails = 0;
+          this.saveCfg();
+          this.unlock();
+        } else {
+          this.fails++;
+          if (this.fails >= 5) {
+            this.lockUntil = Date.now() + 30000;
+            this.saveCfg();
+            this.checkLock();
+          } else {
+            this.message = "密码错误 (" + this.fails + "/5)";
+          }
+          this.input = "";
+        }
+      }
+    } catch (e) {
+      this.message = "校验异常，请重试";
+      this.input = "";
+    }
+  },
+  saveNew(pin) {
+    const salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    this.salt = salt;
+    this.hash = sha256(salt + pin);
+    this.fails = 0;
+    this.lockUntil = 0;
+    this.saveCfg();
+  },
+  saveCfg() {
+    store.setJSON("pinConfig", {
+      len: this.len,
+      salt: this.salt,
+      hash: this.hash,
+      fails: this.fails,
+      lockUntil: this.lockUntil,
+    });
+  },
+  unlock() {
+    this.$app.$def.unlocked = true;
+    router.replace({ uri: "pages/cmd" });
+  },
+  onDestroy() {
+    if (this.lockTimer) { clearInterval(this.lockTimer); this.lockTimer = null; }
+  },
+};
+</script>
+
+<style>
+.page {
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 8px 52px 8px;
+  background-color: #0e1116;
+}
+.title {
+  font-size: 32px;
+  font-weight: bold;
+  color: #f5f7fa;
+  margin-bottom: 14px;
+}
+.dots {
+  flex-direction: row;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.dot {
+  width: 16px;
+  height: 16px;
+  margin-left: 7px;
+  margin-right: 7px;
+  border-radius: 8px;
+  background-color: #3a4150;
+}
+.on {
+  background-color: #ffffff;
+}
+.msg {
+  height: 34px;
+  font-size: 24px;
+  color: #aeb8c6;
+  text-align: center;
+  margin-bottom: 12px;
+}
+.locked {
+  font-size: 28px;
+  color: #ffd77a;
+  margin-top: 20px;
+}
+</style>

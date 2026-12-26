@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0e1116"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="BandCmd 手机端"
+            android:textColor="#ffffff"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="通过小米运动健康的官方互联通道与手环快应用通信"
+            android:textColor="#8f9aa8"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="#1a1f29"
+            android:lineSpacingExtra="4dp"
+            android:padding="12dp"
+            android:text="读取状态…"
+            android:textColor="#dbe3ee"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnStart"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="16dp"
+            android:text="启动桥接服务" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnStop"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="停止" />
+
+            <Button
+                android:id="@+id/btnPerm"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginLeft="8dp"
+                android:layout_weight="1"
+                android:text="申请设备权限" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnBattery"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="电池优化白名单" />
+
+            <Button
+                android:id="@+id/btnStorage"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginLeft="8dp"
+                android:layout_weight="1"
+                android:text="所有文件访问权限" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnShizuku"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:text="Shizuku 授权 / 连接用户服务" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="命令执行方式（在手环上直接输入，无需额外控件）"
+            android:textColor="#ffffff"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:lineSpacingExtra="3dp"
+            android:text="直接输入：用本 App 的 /system/bin/sh 执行（Android 自带命令：pm、am、settings、getprop、ls、cat 等）。
+ri:命令：通过 Shizuku 执行（ADB shell 权限，uid 2000；若 Shizuku 用 root 启动则为 uid 0）。可执行 pm、am、settings、appops、cmd、dumpsys、input 等需要 shell 权限的命令；先在 Shizuku 里启动服务，再点上面的「Shizuku 授权 / 连接用户服务」。
+md:宏名 或 md:内容：广播 Intent 给 MacroDroid / Tasker（Action: io.github.dwvwvvwvwb.bandcmd.ACTION_COMMAND，额外参数 cmd、id），不执行 shell。
+tx:命令：交给 Termux 用完整 Linux 环境执行（需 Termux 开启 allow-external-apps 并执行 termux-setup-storage；需在本 App 授予所有文件访问权限）。
+su:命令：尝试用 root 执行。"
+            android:textColor="#9fb0c0"
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="运行日志（最近 240 行）"
+            android:textColor="#ffffff"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/log"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="#12161e"
+            android:fontFamily="monospace"
+            android:padding="10dp"
+            android:text=""
+            android:textColor="#9fb0c0"
+            android:textSize="11sp" />
+    </LinearLayout>
+</ScrollView>

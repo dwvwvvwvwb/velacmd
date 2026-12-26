@@ -1,0 +1,182 @@
+<template>
+  <div class="kbd">
+    <div class="tools">
+      <div class="tbtn tmode" @click="nextMode">
+        <text class="tlabel">{{modeLabel}}</text>
+      </div>
+      <div class="tbtn tspace" @click="press(' ')">
+        <text class="tlabel">空格</text>
+      </div>
+      <div class="tbtn tdel" @click="backspace">
+        <text class="tlabel">删</text>
+      </div>
+      <div class="tbtn tcase" @click="toggleCaps">
+        <text class="tlabel">{{capsLabel}}</text>
+      </div>
+    </div>
+    <div class="rows">
+      <scroll class="kscroll" scroll-x="{{true}}">
+        <div class="krow">
+          <text class="key" for="{{k in row0}}" @click="press(k)">{{k}}</text>
+        </div>
+      </scroll>
+      <scroll class="kscroll" scroll-x="{{true}}">
+        <div class="krow">
+          <text class="key" for="{{k in row1}}" @click="press(k)">{{k}}</text>
+        </div>
+      </scroll>
+      <scroll class="kscroll" scroll-x="{{true}}">
+        <div class="krow">
+          <text class="key" for="{{k in row2}}" @click="press(k)">{{k}}</text>
+        </div>
+      </scroll>
+    </div>
+  </div>
+</template>
+
+<script>
+import vibrator from "@system.vibrator";
+
+export default {
+  data: {
+    mode: "abc",
+    caps: false,
+  },
+  computed: {
+    modeLabel() {
+      if (this.mode === "abc") return "123";
+      if (this.mode === "num") return "符号";
+      return "ABC";
+    },
+    capsLabel() {
+      return this.caps ? "小写" : "大写";
+    },
+    row0() {
+      if (this.mode === "abc") {
+        return this.caps
+          ? ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"]
+          : ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"];
+      }
+      if (this.mode === "num") {
+        return ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+      }
+      return ["|", "&", ";", "<", ">", "$", "~", "/"];
+    },
+    row1() {
+      if (this.mode === "abc") {
+        return this.caps
+          ? ["A", "S", "D", "F", "G", "H", "J", "K", "L"]
+          : ["a", "s", "d", "f", "g", "h", "j", "k", "l"];
+      }
+      if (this.mode === "num") {
+        return ["(", ")", "[", "]", "{", "}", ",", ":", "=", "+"];
+      }
+      return ["'", '"', "`", "\\", "*", "?", "=", "+"];
+    },
+    row2() {
+      if (this.mode === "abc") {
+        return this.caps
+          ? ["Z", "X", "C", "V", "B", "N", "M", "-", "_", "/"]
+          : ["z", "x", "c", "v", "b", "n", "m", "-", "_", "/"];
+      }
+      if (this.mode === "num") {
+        return ["*", "?", "!", "%", "#", "@", "^", "~"];
+      }
+      return ["!", "%", "#", "@", "^", "-", "_", "."];
+    },
+  },
+  nextMode() {
+    if (this.mode === "abc") this.mode = "num";
+    else if (this.mode === "num") this.mode = "sym";
+    else this.mode = "abc";
+  },
+  press(k) {
+    this.buzz();
+    this.$emit("complete", { content: k });
+  },
+  backspace() {
+    this.buzz();
+    this.$emit("delete");
+  },
+  toggleCaps() {
+    this.caps = !this.caps;
+    this.buzz();
+  },
+  buzz() {
+    try {
+      vibrator.vibrate({ mode: "short" });
+    } catch (e) {}
+  },
+};
+</script>
+
+<style>
+.kbd {
+  width: 100%;
+  height: 220px;
+  flex-direction: column;
+  background-color: #0e1116;
+}
+.tools {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+.tbtn {
+  height: 36px;
+  border-radius: 10px;
+  background-color: #2a2f3a;
+  justify-content: center;
+  align-items: center;
+}
+.tmode {
+  width: 38px;
+}
+.tspace {
+  width: 40px;
+}
+.tdel {
+  width: 28px;
+}
+.tcase {
+  width: 42px;
+}
+.tlabel {
+  font-size: 18px;
+  lines: 1;
+  color: #e6e6e6;
+  text-align: center;
+}
+.rows {
+  flex-direction: column;
+  margin-top: 2px;
+}
+.kscroll {
+  width: 100%;
+  height: 60px;
+}
+.krow {
+  flex-direction: row;
+  align-items: center;
+  height: 60px;
+  padding-left: 13px;
+  padding-right: 13px;
+  flex-shrink: 0;
+}
+.key {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  margin-right: 3px;
+  border-radius: 28px;
+  background-color: #262626;
+  border: 2px solid #3a3f4b;
+  font-size: 28px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+</style>

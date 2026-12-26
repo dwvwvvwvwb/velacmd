@@ -1,0 +1,20 @@
+<script>
+import store from "./common/store.js";
+
+export default {
+  data: {
+    unlocked: false,
+    installId: "",
+    historyLimit: 16,
+  },
+  async onInit() {
+    this.installId = await store.ensureInstallId();
+    const hl = await store.get("historyLimit", "16");
+    this.historyLimit = Number(hl) || 16;
+  },
+  onHide() {
+    // 切到后台立即上锁，回到前台需重新输入 PIN
+    this.unlocked = false;
+  },
+};
+</script>

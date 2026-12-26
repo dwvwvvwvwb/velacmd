@@ -1,0 +1,630 @@
+<import name="shellkbd" src="../../components/keyboard/Keyboard.ux"></import>
+
+<template>
+  <div class="page">
+    <div class="toolbar">
+      <div class="kbbtn" if="{{mode === 'ready'}}" @click="toggleKb">
+        <text class="kbbtntext" if="{{kbVisible}}">收起</text>
+        <text class="kbbtntext" else="">键盘</text>
+      </div>
+      <div class="kbbtn" if="{{mode === 'result'}}" @click="backToReady">
+        <text class="kbbtntext">返回</text>
+      </div>
+      <div class="kbspacer" if="{{mode !== 'ready' && mode !== 'result'}}"></div>
+      <text class="brand">BandCmd</text>
+      <div class="setbtn" @click="goSettings">
+        <text class="setbtntext">设置</text>
+      </div>
+    </div>
+
+    <div class="center" if="{{mode === 'init'}}">
+      <text class="hint">正在初始化…</text>
+    </div>
+
+    <div class="center" if="{{mode === 'connecting'}}">
+      <text class="hint">正在连接手机…</text>
+      <text class="hint2">请确认小米运动健康已连上手环，且 BandCmd 手机端在运行</text>
+    </div>
+
+    <div class="ready" if="{{mode === 'ready'}}">
+      <text class="cmddisplay" if="{{cmd}}" @click="showKb">{{cmd}}</text>
+      <text class="cmddisplay emptycmd" else="" @click="showKb">点此输入命令</text>
+      <div class="btnrow">
+        <input class="btn run" type="button" value="执行" @click="run"></input>
+        <input class="btn" type="button" value="清空" @click="clearCmd"></input>
+      </div>
+
+      <div class="histwrap" if="{{!kbVisible}}">
+        <div class="histhead">
+          <text class="histlabel">历史 ({{history.length}})</text>
+          <text class="histtip" if="{{history.length > 0}}">长按删除</text>
+        </div>
+        <scroll class="hist" scroll-y="{{true}}">
+          <div class="histlist" if="{{history.length > 0}}">
+            <text class="histitem" for="{{c in history}}" @click="selectHistory(c)" @longpress="deleteHistory(c)">{{c}}</text>
+          </div>
+          <text class="empty" else="">暂无历史</text>
+        </scroll>
+      </div>
+
+      <shellkbd
+        if="{{kbVisible}}"
+        @complete="onComplete"
+        @delete="onDel"
+      ></shellkbd>
+    </div>
+
+    <div class="running" if="{{mode === 'running'}}">
+      <text class="big">执行中…</text>
+      <text class="hint">{{cmd}}</text>
+    </div>
+
+    <div class="result" if="{{mode === 'result'}}">
+      <div class="exitrow">
+        <text class="exit">退出码 {{exit}}</text>
+        <div class="zoomchip" @click="zoomReset">
+          <text class="zoomchiptext">{{zoomPct}}%</text>
+        </div>
+      </div>
+      <scroll class="out" scroll-x="{{true}}" scroll-y="{{true}}" bounces="{{false}}">
+        <div class="canvas" style="width: {{canvasW}}px; height: {{canvasH}}px;">
+          <text class="outline" for="{{ln in outLines}}" style="font-size: {{fontPx}}px; line-height: {{linePx}}px; height: {{linePx}}px; width: {{canvasW}}px;">{{ln}}</text>
+        </div>
+      </scroll>
+      <div class="zoomrow">
+        <input class="zbtn" type="button" value="缩小" @click="zoomOut"></input>
+        <input class="zbtn" type="button" value="适应" @click="zoomFit"></input>
+        <input class="zbtn" type="button" value="放大" @click="zoomIn"></input>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import comm from "../../common/comm.js";
+import store from "../../common/store.js";
+import { nowId } from "../../common/util.js";
+import router from "@system.router";
+
+const STATUS_TIMEOUT = 1600;
+
+// 结果区改成可缩放的文本画布（类似相册看大图）：不自动折行，按原始行逐行渲染，
+// 每行一个 <text>，整块画布给明确宽高（否则 scroll 会压缩子项，多行会被挤成一条点），
+// scroll 双方向拖动平移；缩放按钮只重算画布字号/行高/宽高。
+const BASE_FONT = 22;
+const BASE_LINE_RATIO = 1.32;
+const ZOOM_MIN = 0.35;
+const ZOOM_MAX = 2.4;
+const ZOOM_STEP = 1.25;
+const OUT_VIEW_W = 160;
+const OUT_VIEW_H = 232;
+const OUT_PAD = 8;
+
+function charEm(ch) {
+  const code = ch.charCodeAt(0);
+  if (code >= 0x2e80) return 1.0;
+  if ("ilI.,:;'|!`".indexOf(ch) >= 0) return 0.32;
+  if ("rtf".indexOf(ch) >= 0) return 0.42;
+  if ("mwMW@".indexOf(ch) >= 0) return 0.88;
+  if (code >= 65 && code <= 90) return 0.66;
+  if (code >= 48 && code <= 57) return 0.6;
+  if (ch === "s" || ch === "k") return 0.52;
+  return 0.56;
+}
+
+function expandTabs(line) {
+  if (line.indexOf("\t") < 0) return line;
+  let out = "";
+  let col = 0;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line.charAt(i);
+    if (ch === "\t") {
+      const n = 4 - (col % 4);
+      out += "    ".slice(0, n);
+      col += n;
+    } else {
+      out += ch;
+      col += 1;
+    }
+  }
+  return out;
+}
+
+function rawLines(text) {
+  return String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n");
+}
+
+function buildLines(text) {
+  const raw = rawLines(text);
+  const out = [];
+  for (let i = 0; i < raw.length; i++) {
+    const line = expandTabs(raw[i]);
+    out.push(line === "" ? " " : line);
+  }
+  return out;
+}
+
+function maxLineEm(lines) {
+  let maxEm = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    let em = 0;
+    for (let j = 0; j < line.length; j++) {
+      let ch = line.charAt(j);
+      const code = line.charCodeAt(j);
+      if (code >= 0xd800 && code <= 0xdbff && j + 1 < line.length) {
+        ch = line.substr(j, 2);
+        j++;
+      }
+      em += charEm(ch);
+    }
+    if (em > maxEm) maxEm = em;
+  }
+  return maxEm;
+}
+
+function canvasSizeAt(z, maxEm, lineCount) {
+  const fontPx = Math.max(5, Math.round(BASE_FONT * z));
+  const linePx = Math.max(7, Math.round(fontPx * BASE_LINE_RATIO));
+  const w = Math.max(120, Math.ceil(maxEm * fontPx * 1.03) + OUT_PAD);
+  const h = lineCount * linePx + OUT_PAD;
+  return { fontPx: fontPx, linePx: linePx, w: w, h: h };
+}
+
+export default {
+  data: {
+    mode: "init",
+    cmd: "",
+    history: [],
+    result: "",
+    outLines: [],
+    maxEm: 0,
+    zoom: 1,
+    zoomPct: 100,
+    fontPx: 22,
+    linePx: 29,
+    canvasW: 160,
+    canvasH: 120,
+    exit: "",
+    pending: null,
+    connTimer: null,
+    flowSeq: 0,
+    historyLimit: 16,
+    kbVisible: true,
+  },
+  async onShow() {
+    if (!this.$app.$def.unlocked) {
+      router.replace({ uri: "pages/lock" });
+      return;
+    }
+    try {
+      comm.init();
+      comm.onMessage((txt) => this.onMessage(txt));
+    } catch (e) {}
+    this.history = await store.getJSON("history", []);
+    this.historyLimit = this.$app.$def.historyLimit || 16;
+
+    if (this.mode === "init" || this.mode === "connecting") {
+      this.startConnecting();
+    }
+    if (this.mode === "result") this.applyResult(this.result);
+  },
+  onMessage(txt) {
+    let r = null;
+    try { r = JSON.parse(txt); } catch (e) { return; }
+    if (this.pending && r && r.id === this.pending.id) {
+      const resolve = this.pending.resolve;
+      clearTimeout(this.pending.timer);
+      this.pending = null;
+      resolve(r);
+    }
+  },
+  request(type, payload, timeoutMs) {
+    const to = timeoutMs || 30000;
+    const id = nowId();
+    if (this.pending) {
+      const old = this.pending;
+      this.pending = null;
+      clearTimeout(old.timer);
+      old.resolve(null);
+    }
+    const obj = Object.assign({ v: 1, type: type, id: id }, payload || {});
+    return new Promise((resolve) => {
+      this.pending = {
+        id: id,
+        resolve: resolve,
+        timer: setTimeout(() => {
+          if (this.pending && this.pending.id === id) {
+            this.pending = null;
+            resolve(null);
+          }
+        }, to),
+      };
+      comm.send(obj);
+    });
+  },
+  stopFlow() {
+    this.flowSeq = (this.flowSeq || 0) + 1;
+    if (this.connTimer) { clearTimeout(this.connTimer); this.connTimer = null; }
+    return this.flowSeq;
+  },
+  startConnecting() {
+    const seq = this.stopFlow();
+    this.mode = "connecting";
+    this.kbVisible = false;
+    const loop = async () => {
+      if (this.flowSeq !== seq || this.mode !== "connecting") return;
+      const r = await this.request("status", {}, STATUS_TIMEOUT);
+      if (this.flowSeq !== seq || this.mode !== "connecting") return;
+      if (r && r.trusted) {
+        this.mode = "ready";
+        this.kbVisible = true;
+        return;
+      }
+      this.connTimer = setTimeout(loop, 400);
+    };
+    loop();
+  },
+  async run() {
+    const cmd = this.cmd.trim();
+    if (!cmd) return;
+    this.stopFlow();
+    this.hideKb();
+    this.mode = "running";
+    this.result = "";
+    const r = await this.request("run", { cmd: cmd });
+    let text = "";
+    if (r) {
+      this.exit = (r.exit !== undefined && r.exit !== null) ? String(r.exit) : "?";
+      if (r.ok) {
+        text = r.out || "(无输出)";
+      } else {
+        const parts = [];
+        if (r.error) parts.push(String(r.error));
+        if (r.out && String(r.out) !== String(r.error || "")) parts.push(String(r.out));
+        text = parts.length > 0 ? parts.join("\n") : "执行失败";
+      }
+      this.pushHistory(cmd);
+    } else {
+      text = "请求超时或未连接手机";
+      this.exit = "?";
+    }
+    this.applyResult(text);
+    this.mode = "result";
+  },
+  applyResult(text) {
+    const t = text == null ? "" : String(text);
+    this.result = t;
+    this.outLines = buildLines(t);
+    this.maxEm = maxLineEm(this.outLines);
+    this.applyZoom(1);
+  },
+  applyZoom(z) {
+    if (z < ZOOM_MIN) z = ZOOM_MIN;
+    if (z > ZOOM_MAX) z = ZOOM_MAX;
+    this.zoom = Math.round(z * 100) / 100;
+    const dim = canvasSizeAt(this.zoom, this.maxEm, this.outLines.length);
+    this.fontPx = dim.fontPx;
+    this.linePx = dim.linePx;
+    this.canvasW = dim.w;
+    this.canvasH = dim.h;
+    this.zoomPct = Math.round(this.zoom * 100);
+  },
+  zoomIn() {
+    this.applyZoom(this.zoom * ZOOM_STEP);
+  },
+  zoomOut() {
+    this.applyZoom(this.zoom / ZOOM_STEP);
+  },
+  zoomReset() {
+    this.applyZoom(1);
+  },
+  zoomFit() {
+    // 让整块结果（最长行宽 + 总行高）全部进入结果窗口
+    const full = canvasSizeAt(1, this.maxEm, this.outLines.length);
+    let z = Math.min(OUT_VIEW_W / full.w, OUT_VIEW_H / full.h, 1);
+    if (z < 0.4) z = 0.4;
+    this.applyZoom(z);
+  },
+  pushHistory(cmd) {
+    let h = this.history.filter((c) => c !== cmd);
+    h.unshift(cmd);
+    const limit = this.historyLimit || 16;
+    if (h.length > limit) h = h.slice(0, limit);
+    this.history = h;
+    store.setJSON("history", h);
+  },
+  deleteHistory(c) {
+    const h = this.history.filter((x) => x !== c);
+    this.history = h;
+    store.setJSON("history", h);
+  },
+  selectHistory(c) {
+    this.cmd = c;
+  },
+  clearCmd() {
+    this.cmd = "";
+  },
+  showKb() {
+    if (this.mode === "ready") this.kbVisible = true;
+  },
+  hideKb() {
+    this.kbVisible = false;
+  },
+  toggleKb() {
+    if (this.mode !== "ready") return;
+    this.kbVisible = !this.kbVisible;
+  },
+  onComplete(e) {
+    if (this.cmd.length >= 512) return;
+    const d = e && e.detail !== undefined ? e.detail : e;
+    const ch = d && d.content !== undefined ? d.content : d;
+    if (ch === undefined || ch === null || ch === "") return;
+    this.cmd += String(ch);
+  },
+  onDel() {
+    this.cmd = this.cmd.slice(0, -1);
+  },
+  backToReady() {
+    this.mode = "ready";
+    this.result = "";
+    this.outLines = [];
+    this.applyZoom(1);
+    this.kbVisible = false;
+  },
+  goSettings() {
+    router.push({ uri: "pages/settings" });
+  },
+  // 结果页拦截右滑退出，返回请点左上角「返回」。
+  onBackPress() {
+    if (this.mode === "result") return true;
+    return false;
+  },
+  onDestroy() {
+    this.stopFlow();
+  },
+};
+</script>
+
+<style>
+.page {
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 64px 12px 52px 12px;
+  background-color: #0e1116;
+}
+.toolbar {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  margin-bottom: 2px;
+}
+.kbbtn {
+  width: 64px;
+  height: 38px;
+  border-radius: 10px;
+  background-color: #1677ff;
+  justify-content: center;
+  align-items: center;
+}
+.kbbtntext {
+  font-size: 21px;
+  color: #ffffff;
+}
+.kbspacer {
+  width: 64px;
+  height: 38px;
+}
+.brand {
+  flex: 1;
+  font-size: 22px;
+  font-weight: bold;
+  lines: 1;
+  color: #f5f7fa;
+  margin-left: 4px;
+}
+.setbtn {
+  width: 54px;
+  height: 38px;
+  border-radius: 10px;
+  background-color: #2a2f3a;
+  justify-content: center;
+  align-items: center;
+}
+.setbtntext {
+  font-size: 20px;
+  color: #e6e6e6;
+}
+.center {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.pairing {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+.bigcode {
+  font-size: 50px;
+  font-weight: bold;
+  color: #ffd77a;
+  margin-top: 10px;
+  margin-bottom: 10px;
+}
+.hint {
+  font-size: 22px;
+  color: #aeb8c6;
+  text-align: center;
+}
+.hint2 {
+  font-size: 20px;
+  color: #7f8998;
+  text-align: center;
+  margin-top: 8px;
+}
+.cmdline {
+  font-size: 18px;
+  color: #75e0b2;
+  margin-top: 4px;
+  text-align: center;
+}
+.ready {
+  flex: 1;
+  flex-direction: column;
+}
+.cmddisplay {
+  height: 54px;
+  font-size: 21px;
+  lines: 2;
+  color: #ffffff;
+  background-color: #1a1f29;
+  border-radius: 10px;
+  padding: 2px 9px;
+  margin-bottom: 2px;
+}
+.emptycmd {
+  color: #7f8998;
+  padding-top: 12px;
+}
+.btnrow {
+  flex-direction: row;
+  margin-top: 2px;
+  margin-bottom: 2px;
+}
+.btn {
+  flex: 1;
+  height: 52px;
+  font-size: 24px;
+  color: #e6e6e6;
+  background-color: #2a2f3a;
+  border-radius: 12px;
+  margin-left: 3px;
+  margin-right: 3px;
+}
+.run {
+  background-color: #1677ff;
+  color: #ffffff;
+}
+.histwrap {
+  flex: 1;
+  flex-direction: column;
+}
+.histhead {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  height: 28px;
+  margin-left: 4px;
+  margin-right: 4px;
+}
+.histlabel {
+  font-size: 20px;
+  color: #7f8998;
+}
+.histtip {
+  font-size: 16px;
+  color: #5f6875;
+}
+.hist {
+  flex: 1;
+  width: 100%;
+}
+.histlist {
+  flex-direction: column;
+}
+.histitem {
+  width: 100%;
+  font-size: 22px;
+  color: #d6dce6;
+  padding: 10px 10px;
+  lines: 1;
+  text-overflow: ellipsis;
+  border-bottom: 1px solid #232936;
+}
+.empty {
+  font-size: 22px;
+  color: #7f8998;
+  text-align: center;
+  margin-top: 24px;
+}
+.running {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.big {
+  font-size: 32px;
+  font-weight: bold;
+  color: #f5f7fa;
+}
+.result {
+  flex: 1;
+  flex-direction: column;
+}
+.exitrow {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+}
+.exit {
+  font-size: 22px;
+  color: #ffd77a;
+  margin-left: 2px;
+}
+.zoomchip {
+  width: 58px;
+  height: 30px;
+  border-radius: 8px;
+  background-color: #2a2f3a;
+  justify-content: center;
+  align-items: center;
+}
+.zoomchiptext {
+  font-size: 19px;
+  color: #c8ced8;
+}
+.out {
+  width: 100%;
+  height: 244px;
+  background-color: #1a1f29;
+  border-radius: 10px;
+}
+.canvas {
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.outline {
+  flex-shrink: 0;
+  flex-grow: 0;
+  color: #dce2ea;
+  text-align: left;
+}
+.zoomrow {
+  flex-direction: row;
+  height: 44px;
+  margin-top: 4px;
+}
+.zbtn {
+  flex: 1;
+  height: 42px;
+  font-size: 20px;
+  color: #e6e6e6;
+  background-color: #2a2f3a;
+  border-radius: 10px;
+  margin-left: 3px;
+  margin-right: 3px;
+}
+</style>
