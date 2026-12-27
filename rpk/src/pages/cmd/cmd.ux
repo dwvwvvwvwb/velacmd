@@ -11,7 +11,7 @@
         <text class="kbbtntext">返回</text>
       </div>
       <div class="kbspacer" if="{{mode !== 'ready' && mode !== 'result'}}"></div>
-      <text class="brand">BandCmd</text>
+      <text class="brand">VelaCmd</text>
       <div class="setbtn" @click="goSettings">
         <text class="setbtntext">设置</text>
       </div>
@@ -23,7 +23,7 @@
 
     <div class="center" if="{{mode === 'connecting'}}">
       <text class="hint">正在连接手机…</text>
-      <text class="hint2">请确认小米运动健康已连上手环，且 BandCmd 手机端在运行</text>
+      <text class="hint2">请确认小米运动健康已连上手环，且 VelaCmd 手机端在运行</text>
     </div>
 
     <div class="ready" if="{{mode === 'ready'}}">

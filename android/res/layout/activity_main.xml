@@ -14,7 +14,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="BandCmd 手机端"
+            android:text="VelaCmd 手机端"
             android:textColor="#ffffff"
             android:textSize="24sp"
             android:textStyle="bold" />
@@ -113,7 +113,7 @@
             android:lineSpacingExtra="3dp"
             android:text="直接输入：用本 App 的 /system/bin/sh 执行（Android 自带命令：pm、am、settings、getprop、ls、cat 等）。
 ri:命令：通过 Shizuku 执行（ADB shell 权限，uid 2000；若 Shizuku 用 root 启动则为 uid 0）。可执行 pm、am、settings、appops、cmd、dumpsys、input 等需要 shell 权限的命令；先在 Shizuku 里启动服务，再点上面的「Shizuku 授权 / 连接用户服务」。
-md:宏名 或 md:内容：广播 Intent 给 MacroDroid / Tasker（Action: io.github.dwvwvvwvwb.bandcmd.ACTION_COMMAND，额外参数 cmd、id），不执行 shell。
+md:宏名 或 md:内容：广播 Intent 给 MacroDroid / Tasker（Action: io.github.dwvwvvwvwb.velacmd.ACTION_COMMAND，额外参数 cmd、id），不执行 shell。
 tx:命令：交给 Termux 用完整 Linux 环境执行（需 Termux 开启 allow-external-apps 并执行 termux-setup-storage；需在本 App 授予所有文件访问权限）。
 su:命令：尝试用 root 执行。"
             android:textColor="#9fb0c0"

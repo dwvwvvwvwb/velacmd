@@ -1,4 +1,4 @@
-package io.github.dwvwvvwvwb.bandcmd;
+package io.github.dwvwvvwvwb.velacmd;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -46,13 +46,13 @@ import java.util.concurrent.Executors;
  * 手环发来的 JSON 协议：status / bind / run。
  */
 public class BridgeService extends Service {
-    public static final String ACTION_START = "io.github.dwvwvvwvwb.bandcmd.action.START";
-    public static final String ACTION_STOP = "io.github.dwvwvvwvwb.bandcmd.action.STOP";
-    public static final String ACTION_REQUEST_PERM = "io.github.dwvwvvwvwb.bandcmd.action.REQUEST_PERM";
-    public static final String PREFS = "bandcmd_prefs";
+    public static final String ACTION_START = "io.github.dwvwvvwvwb.velacmd.action.START";
+    public static final String ACTION_STOP = "io.github.dwvwvvwvwb.velacmd.action.STOP";
+    public static final String ACTION_REQUEST_PERM = "io.github.dwvwvvwvwb.velacmd.action.REQUEST_PERM";
+    public static final String PREFS = "velacmd_prefs";
     public static final String KEY_ENABLED = "enabled";
 
-    private static final String CHANNEL_ID = "bandcmd_bridge";
+    private static final String CHANNEL_ID = "velacmd_bridge";
     private static final int NOTIF_ID = 1001;
     private static final long REFRESH_MS = 4000L;
 
@@ -222,7 +222,7 @@ public class BridgeService extends Service {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm == null) return;
             NotificationChannel ch = new NotificationChannel(
-                    CHANNEL_ID, "BandCmd 桥接服务", NotificationManager.IMPORTANCE_LOW);
+                    CHANNEL_ID, "VelaCmd 桥接服务", NotificationManager.IMPORTANCE_LOW);
             ch.setDescription("保持与小米运动健康和手环的连接");
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
@@ -258,7 +258,7 @@ public class BridgeService extends Service {
             b = new Notification.Builder(this);
         }
         b.setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-                .setContentTitle("BandCmd 桥接")
+                .setContentTitle("VelaCmd 桥接")
                 .setContentText(STATUS)
                 .setContentIntent(pi)
                 .setOngoing(true)
@@ -631,7 +631,7 @@ public class BridgeService extends Service {
             r.put("id", id);
             r.put("ok", true);
             r.put("trusted", true);
-            r.put("app", "bandcmd-android");
+            r.put("app", "velacmd-android");
         } catch (Throwable ignored) {}
         return r;
     }

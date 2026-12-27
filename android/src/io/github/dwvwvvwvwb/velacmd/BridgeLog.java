@@ -1,4 +1,4 @@
-package io.github.dwvwvvwvwb.bandcmd;
+package io.github.dwvwvvwvwb.velacmd;
 
 import android.content.Context;
 

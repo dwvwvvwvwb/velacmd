@@ -1,4 +1,4 @@
-package io.github.dwvwvvwvwb.bandcmd;
+package io.github.dwvwvvwvwb.velacmd;
 
 import android.Manifest;
 import android.app.Activity;
@@ -175,13 +175,13 @@ public class MainActivity extends Activity {
                     BridgeLog.add(MainActivity.this,
                             "Shizuku 自检: " + (r.ok ? r.out.trim() : r.error));
                 }
-            }, "bandcmd-shizuku-check").start();
+            }, "velacmd-shizuku-check").start();
             return;
         }
         if (!ShizukuShell.requestPermission()) {
             openShizukuApp();
         } else {
-            Toast.makeText(this, "请在 Shizuku 弹窗里允许 BandCmd", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "请在 Shizuku 弹窗里允许 VelaCmd", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -215,7 +215,7 @@ public class MainActivity extends Activity {
         String node = BridgeService.NODE;
         String api = BridgeService.API_LEVEL < 0 ? "未知" : String.valueOf(BridgeService.API_LEVEL);
         statusView.setText(
-                "BandCmd v" + appVersion() + "\n" +
+                "VelaCmd v" + appVersion() + "\n" +
                 "服务状态：" + (BridgeService.RUNNING ? "运行中" : "已停止") + "\n" +
                 "手环节点：" + (node.isEmpty() ? "未连接" : node) + "\n" +
                 "设备管理权限：" + BridgeService.PERM + "\n" +

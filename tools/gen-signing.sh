@@ -19,7 +19,7 @@ fi
 
 command -v openssl >/dev/null 2>&1 || { echo "缺少 openssl" >&2; exit 1; }
 
-SUBJ="${SIGN_SUBJ:-/C=CN/O=BandCmd/CN=BandCmd}"
+SUBJ="${SIGN_SUBJ:-/C=CN/O=VelaCmd/CN=VelaCmd}"
 mkdir -p "$SIGN/debug" "$SIGN/release"
 for d in debug release; do
   openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 3650 \

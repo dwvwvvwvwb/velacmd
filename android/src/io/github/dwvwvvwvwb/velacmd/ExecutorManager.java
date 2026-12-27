@@ -1,4 +1,4 @@
-package io.github.dwvwvvwvwb.bandcmd;
+package io.github.dwvwvvwvwb.velacmd;
 
 import android.content.Context;
 import android.content.Intent;
@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit;
  *   su:xxx          -> 尝试用 root 执行
  */
 public final class ExecutorManager {
-    public static final String ACTION_COMMAND = "io.github.dwvwvvwvwb.bandcmd.ACTION_COMMAND";
+    public static final String ACTION_COMMAND = "io.github.dwvwvvwvwb.velacmd.ACTION_COMMAND";
     private static final int TIMEOUT_SEC = 20;
     private static final int MAX_OUT = 2000;
     private static final int MAX_RAW = 64 * 1024;
@@ -118,7 +118,7 @@ public final class ExecutorManager {
                         try { in.close(); } catch (IOException ignored) {}
                     }
                 }
-            }, "bandcmd-reader");
+            }, "velacmd-reader");
             reader.setDaemon(true);
             reader.start();
 
@@ -243,10 +243,10 @@ public final class ExecutorManager {
         if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
             r.ok = false;
             r.exit = -2;
-            r.error = "tx: 模式需要在 BandCmd App 里授予“所有文件访问权限”，并在 Termux 执行 termux-setup-storage";
+            r.error = "tx: 模式需要在 VelaCmd App 里授予“所有文件访问权限”，并在 Termux 执行 termux-setup-storage";
             return r;
         }
-        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "BandCmd");
+        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "VelaCmd");
         if (!dir.exists() && !dir.mkdirs()) {
             r.ok = false;
             r.exit = -2;
@@ -276,7 +276,7 @@ public final class ExecutorManager {
         } catch (Throwable t) {
             r.ok = false;
             r.exit = -2;
-            r.error = "调用 Termux 失败（检查 allow-external-apps=true；若提示权限拒绝，执行：pm grant io.github.dwvwvvwvwb.bandcmd com.termux.permission.RUN_COMMAND）: " + t.getMessage();
+            r.error = "调用 Termux 失败（检查 allow-external-apps=true；若提示权限拒绝，执行：pm grant io.github.dwvwvvwvwb.velacmd com.termux.permission.RUN_COMMAND）: " + t.getMessage();
             return r;
         }
 

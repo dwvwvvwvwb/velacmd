@@ -1,17 +1,17 @@
-# BandCmd（手环 9 命令工具）
+# VelaCmd（手环 9 命令工具）
 
-在小米手环 9 上输入命令，由手机上的 **BandCmd 独立 App** 通过**小米运动健康官方互联通道**执行，结果回显到手环。
+在小米手环 9 上输入命令，由手机上的 **VelaCmd 独立 App** 通过**小米运动健康官方互联通道**执行，结果回显到手环。
 
-- 包名：`io.github.dwvwvvwvwb.bandcmd`
+- 包名：`io.github.dwvwvvwvwb.velacmd`
 - 许可证：[GNU Affero General Public License v3.0（AGPL-3.0-only）](LICENSE)
-- 仓库：<https://github.com/dwvwvvwvwb/bandcmd>
+- 仓库：<https://github.com/dwvwvvwvwb/velacmd>
 
 ```
-手环 BandCmd 快应用 (@system.interconnect)
+手环 VelaCmd 快应用 (@system.interconnect)
         ↕ BLE
 小米运动健康 com.mi.health（XMS_WEARABLE_SERVICE，中继 + 签名校验）
         ↕ AIDL
-BandCmd 手机 App（xms-wearable-lib 1.4，前台常驻）
+VelaCmd 手机 App（xms-wearable-lib 1.4，前台常驻）
         ├─ /system/bin/sh        内置命令（默认，App 自身 uid）
         ├─ Shizuku UserService   ADB shell(uid 2000)/root 权限（ri: 前缀）
         ├─ Termux RUN_COMMAND    完整 Linux 环境（tx: 前缀）
@@ -19,14 +19,14 @@ BandCmd 手机 App（xms-wearable-lib 1.4，前台常驻）
         └─ 广播 Intent            MacroDroid / Tasker（md: 前缀）
 ```
 
-**不需要 AstroBox 插件和 Termux 轮询脚本。** AstroBox 只在首次侧载手环 RPK 时用一次；日常运行只要手机装好 BandCmd App，并让小米运动健康保持与手环的连接。
+**不需要 AstroBox 插件和 Termux 轮询脚本。** AstroBox 只在首次侧载手环 RPK 时用一次；日常运行只要手机装好 VelaCmd App，并让小米运动健康保持与手环的连接。
 
-> **前提**：这是官方 `system.interconnect` 的两端架构（手环快应用 + 手机 App）。手环必须已和小米运动健康配对并保持连接，运动健康或蓝牙断开会整条链路失效。App 与 RPK **同包名 + 同签名证书**（均为 `io.github.dwvwvvwvwb.bandcmd`，证书由 `tools/gen-signing.sh` 自行生成、不入库），否则小米穿戴服务会静默丢弃消息。手环 RPK 与手机 App 的包名不是 `io.github.dwvwvvwvwb.bandcmd` 时必然连不上。
+> **前提**：这是官方 `system.interconnect` 的两端架构（手环快应用 + 手机 App）。手环必须已和小米运动健康配对并保持连接，运动健康或蓝牙断开会整条链路失效。App 与 RPK **同包名 + 同签名证书**（均为 `io.github.dwvwvvwvwb.velacmd`，证书由 `tools/gen-signing.sh` 自行生成、不入库），否则小米穿戴服务会静默丢弃消息。手环 RPK 与手机 App 的包名不是 `io.github.dwvwvvwvwb.velacmd` 时必然连不上。
 
 ## 交付文件
 
-- `dist/BandCmd.apk` — 手机端 v2.0.0（versionCode 5，Android 8+ / minSdk 26 / targetSdk 34），内置 Shizuku API 13.1.5
-- `dist/io.github.dwvwvvwvwb.bandcmd.release.2.0.0.rpk` — 手环端 v2.0.0（versionCode 9；结果区为可缩放/拖动画布，图标已清理残影）
+- `dist/VelaCmd.apk` — 手机端 v2.0.0（versionCode 5，Android 8+ / minSdk 26 / targetSdk 34），内置 Shizuku API 13.1.5
+- `dist/io.github.dwvwvvwvwb.velacmd.release.2.0.0.rpk` — 手环端 v2.0.0（versionCode 9；结果区为可缩放/拖动画布，图标已清理残影）
 - `android/` — 手机端源码与 `build.sh`
 - `rpk/` — 手环端源码
 - `tools/fetch-xms-sdk.sh` — 下载并校验小米穿戴 SDK（不入库）
@@ -36,22 +36,22 @@ BandCmd 手机 App（xms-wearable-lib 1.4，前台常驻）
 SHA-256：
 
 ```
-ac460b2ab9db865cb896143cda091d94f2b3dc1a54acf13f8e10c3cf3493de4f  BandCmd.apk
-efd69d0b44e8a6ced217ea99f4ffc2398c89d81d4de5c7f6b4ead66e84a34326  io.github.dwvwvvwvwb.bandcmd.release.2.0.0.rpk
+e5db8cdcc134edc17232e3f97e4e2a1653c2b097eb7bb4536381186b738dbb55  VelaCmd.apk
+369cb020b8569e81e6da7b7dd45b328a7250bd8694547a387e1044ef5156ff0a  io.github.dwvwvvwvwb.velacmd.release.2.0.0.rpk
 ```
 
 ## 安装
 
-> **2.0.0 是破坏性变更**：包名由 `com.example.bandcmd` 改为 `io.github.dwvwvvwvwb.bandcmd`，与 1.x 互不覆盖。装过 1.x（含旧 APK / 旧 RPK）的请先：① 手机卸载旧 BandCmd；② 手环卸载旧 BandCmd 快应用；③ 按下面步骤重新安装 APK 和 RPK（本地设置会重置）。
+> **2.0.0 是破坏性变更**：包名由 `com.example.bandcmd` 改为 `io.github.dwvwvvwvwb.velacmd`，与 1.x 互不覆盖。装过 1.x（含旧 APK / 旧 RPK）的请先：① 手机卸载旧 BandCmd（`com.example.bandcmd`）；② 手环卸载旧 BandCmd 快应用；③ 按下面步骤重新安装 APK 和 RPK（本地设置会重置）。
 
 ### 1. 手机
 
-1. 安装 `BandCmd.apk`，打开后允许通知权限；App 会自动启动“BandCmd 桥接”前台服务。
+1. 安装 `VelaCmd.apk`，打开后允许通知权限；App 会自动启动“VelaCmd 桥接”前台服务。
 2. 点 **电池优化白名单**，把 App 设为“无限制”（HyperOS 后台策略很严，不设会杀服务）。
 3. 确认手机已安装并登录 **小米运动健康**，手环已在其设备列表里连接。
 4. 若之前装过旧的 AstroBox 插件 / Termux 脚本，现在可以停掉 Termux 轮询脚本（`pkill -f bandcmd` 或直接不用）；旧插件不装也不影响。若 AstroBox 正连着，请先从 AstroBox 断开设备，让小米运动健康重新连上手环。
-5. 回到 BandCmd App，状态区应显示：
-   - 顶部 `BandCmd v2.0.0(5)`
+5. 回到 VelaCmd App，状态区应显示：
+   - 顶部 `VelaCmd v2.0.0(5)`
    - 服务状态：运行中
    - 手环节点：`xxx / <nodeId>`
    - 设备管理权限：已授予
@@ -59,9 +59,9 @@ efd69d0b44e8a6ced217ea99f4ffc2398c89d81d4de5c7f6b4ead66e84a34326  io.github.dwvw
 
 ### 2. 手环
 
-1. 用 AstroBox 或表盘自定义工具把 `io.github.dwvwvvwvwb.bandcmd.release.2.0.0.rpk` 侧载进手环。
+1. 用 AstroBox 或表盘自定义工具把 `io.github.dwvwvvwvwb.velacmd.release.2.0.0.rpk` 侧载进手环。
 2. **装完后关闭/划掉 AstroBox**，确认手环重新连回小米运动健康（侧载时 AstroBox 占用的 BLE 通道要释放）。
-3. 手环打开 BandCmd → 输入 PIN（旧版已有 PIN 会保留；重装则重新设置）→ 显示“正在连接手机…”→ 手机 App 回复后自动进入命令页。不再有配对码页面，也不需要 `trust`。
+3. 手环打开 VelaCmd → 输入 PIN（旧版已有 PIN 会保留；重装则重新设置）→ 显示“正在连接手机…”→ 手机 App 回复后自动进入命令页。不再有配对码页面，也不需要 `trust`。
 
 ### 3. 手机端权限说明
 
@@ -77,8 +77,8 @@ efd69d0b44e8a6ced217ea99f4ffc2398c89d81d4de5c7f6b4ead66e84a34326  io.github.dwvw
 | 输入 | 手机端行为 |
 |---|---|
 | `ls /sdcard`、`pm list packages`、`getprop ro.product.model` 等 | 用 App 内的 `/system/bin/sh` 执行（Android 自带 toybox 命令；不能访问其他 App 私有数据，权限等同普通 App） |
-| `md:打开卧室灯` 或 `md:某内容` | 不发 shell，直接发广播 Intent：`io.github.dwvwvvwvwb.bandcmd.ACTION_COMMAND`，额外参数 `cmd`（也复制一份 `command`）和 `id` |
-| `tx:ls ~`、`tx:python script.py` 等 | 交给 Termux 的 `RUN_COMMAND` 用完整 Linux 环境（Termux 用户自己的 uid、已安装的包）执行，结果通过 `/sdcard/Download/BandCmd/tx-*.out` 回读 |
+| `md:打开卧室灯` 或 `md:某内容` | 不发 shell，直接发广播 Intent：`io.github.dwvwvvwvwb.velacmd.ACTION_COMMAND`，额外参数 `cmd`（也复制一份 `command`）和 `id` |
+| `tx:ls ~`、`tx:python script.py` 等 | 交给 Termux 的 `RUN_COMMAND` 用完整 Linux 环境（Termux 用户自己的 uid、已安装的包）执行，结果通过 `/sdcard/Download/VelaCmd/tx-*.out` 回读 |
 | `ri:pm list packages -3`、`ri:settings put global adb_enabled 1` 等 | 通过 Shizuku 的 UserService 以 ADB shell（uid 2000，Shizuku 用 root 启动时为 uid 0）身份执行 `/system/bin/sh -c`，需 Shizuku 正在运行并在 App 里授权 |
 | `su:id`、`su:cat /data/...` 等 | 尝试用 root 的 `su -c` 执行 |
 
@@ -90,42 +90,42 @@ efd69d0b44e8a6ced217ea99f4ffc2398c89d81d4de5c7f6b4ead66e84a34326  io.github.dwvw
 
 1. 安装 Termux，执行一次 `termux-setup-storage` 并允许存储权限。
 2. Termux 里把 `~/.termux/termux.properties` 的 `allow-external-apps` 设为 `true`（没有这一项就加一行 `allow-external-apps=true`），然后 `termux-reload-settings`。
-3. 在 BandCmd App 里点 **所有文件访问权限** 并授予（Android 11+ 跳系统设置）。
-4. 若首次 `tx:` 报权限被拒（Termux 会校验 `com.termux.permission.RUN_COMMAND`），在电脑/其他终端执行一次：`adb shell pm grant io.github.dwvwvvwvwb.bandcmd com.termux.permission.RUN_COMMAND`（或用手环/系统设置里给 BandCmd 授予该权限；部分系统安装时已自动授予）。
-5. 手环输入 `tx:ls ~` 测试；结果文件在手机 `Download/BandCmd/` 下。
+3. 在 VelaCmd App 里点 **所有文件访问权限** 并授予（Android 11+ 跳系统设置）。
+4. 若首次 `tx:` 报权限被拒（Termux 会校验 `com.termux.permission.RUN_COMMAND`），在电脑/其他终端执行一次：`adb shell pm grant io.github.dwvwvvwvwb.velacmd com.termux.permission.RUN_COMMAND`（或用手环/系统设置里给 VelaCmd 授予该权限；部分系统安装时已自动授予）。
+5. 手环输入 `tx:ls ~` 测试；结果文件在手机 `Download/VelaCmd/` 下。
 
 > `tx:` 会把命令通过 Termux 的 `bash -c` 执行，属于 Termux 用户权限；如果 Termux 自身被系统冻结，命令会超时，把 Termux 也加入电池白名单。
 
 ### Shizuku 模式（`ri:`）一次性设置
 
 1. 手机安装 [Shizuku](https://shizuku.rikka.app/zh-hans/download/)（包名 `moe.shizuku.privileged.api`）并启动它：已 root 直接点启动；未 root 用 Android 11+ 的无线调试配对启动，或按 Shizuku 提示用 adb 启动。重启手机后需重新启动 Shizuku（root 方式可配自启）。
-2. 打开 Shizuku → 已授权应用 → 允许 **BandCmd**；或直接在 BandCmd App 点 **Shizuku 授权 / 连接用户服务**，在 Shizuku 弹窗里允许。
+2. 打开 Shizuku → 已授权应用 → 允许 **VelaCmd**；或直接在 VelaCmd App 点 **Shizuku 授权 / 连接用户服务**，在 Shizuku 弹窗里允许。
 3. 授权后按钮会做一次自检（`id`），App 状态区显示 `Shizuku：已授权，uid 2000，用户服务已连接`（root 启动的 Shizuku 为 `uid 0`）。
 4. 手环输入 `ri:id`、`ri:pm list packages -3` 测试。返回内容与通知栏里 `adb shell` 的结果一致。
 
 - Shizuku 的权限上限就是 ADB（shell uid 2000）：能改大多数系统设置、装/卸应用、`appops`、`cmd`、`dumpsys`、`input` 等，但不能读写其他 App 的私有目录 `/data/user/0/<包名>`，也不能 `su`（除非 Shizuku 本身由 root 启动）。
 - Shizuku 停掉/重启后，App 的 `ri:` 会提示“Shizuku 未运行”或“用户服务未连接”，重新启动 Shizuku 并保持后台即可，无需重装。
-- 若 `ri:` 一直报未授权，进 Shizuku 的授权管理手动关掉 BandCmd 的授权再重新点 App 按钮授权一次。
+- 若 `ri:` 一直报未授权，进 Shizuku 的授权管理手动关掉 VelaCmd 的授权再重新点 App 按钮授权一次。
 - 这是可选能力：没装 Shizuku 不影响任何其他前缀。
 
 ### MacroDroid / Tasker（`md:`）
 
-- **MacroDroid**：新建宏 → 触发器 **Intent Received（收到 Intent）** → Action 填 `io.github.dwvwvvwvwb.bandcmd.ACTION_COMMAND`（大小写必须一致）；不要在触发器里加 Data URI 过滤。宏里需要用内容时，额外参数名填 `cmd`（或 `command`），值填 `*` 并保存到变量；只按 Action 触发则不用配 extras。
-- **Tasker**：配置文件 → 事件 → 系统 → Intent Received → Action 填 `io.github.dwvwvvwvwb.bandcmd.ACTION_COMMAND`；变量 `%cmd` 取命令内容。
+- **MacroDroid**：新建宏 → 触发器 **Intent Received（收到 Intent）** → Action 填 `io.github.dwvwvvwvwb.velacmd.ACTION_COMMAND`（大小写必须一致）；不要在触发器里加 Data URI 过滤。宏里需要用内容时，额外参数名填 `cmd`（或 `command`），值填 `*` 并保存到变量；只按 Action 触发则不用配 extras。
+- **Tasker**：配置文件 → 事件 → 系统 → Intent Received → Action 填 `io.github.dwvwvvwvwb.velacmd.ACTION_COMMAND`；变量 `%cmd` 取命令内容。
 - 广播 Intent 只带 action 与 extras（`cmd`、`command`、`id`），**不带 data URI**：1.1.0 之前版本带了 `bandcmd://run?...` 的 data，MacroDroid 的接收器只注册了 action 过滤，会因 scheme 不匹配而收不到；1.1.1 已去掉。现在只向已安装的目标包各发一条包定向广播，不会重复触发。
 - **重复执行修复（1.1.2）**：服务重连时原先只清空监听状态而未摘掉旧监听，导致同一条 `run` 被回调多次、同一宏执行多次。1.1.2 在重连时先 `removeListener` 再重新注册，并禁止并发重复 `addListener`；另外 App 对 `run` 按 id 做幂等去重（执行中的重复投递直接忽略，已完成的同 id 只重发缓存结果，不再执行）。日志出现 `重复 run id=…` 即说明拦下了一次重复投递；不需要在宏里再做去重。
 - 触发排查：确认宏已启用、MacroDroid 未被系统杀后台；可用电脑/adb 单独验证接收器：
   ```bash
-  adb shell am broadcast -a io.github.dwvwvvwvwb.bandcmd.ACTION_COMMAND -p com.arlosoft.macrodroid --es cmd test --es command test --es id 1
+  adb shell am broadcast -a io.github.dwvwvvwvwb.velacmd.ACTION_COMMAND -p com.arlosoft.macrodroid --es cmd test --es command test --es id 1
   ```
-  若这条能触发而手环 `md:` 不触发，看 BandCmd App 日志里 `md:` 返回值；若这条也不触发，检查宏的 Action 拼写和 extras 配置。
+  若这条能触发而手环 `md:` 不触发，看 VelaCmd App 日志里 `md:` 返回值；若这条也不触发，检查宏的 Action 拼写和 extras 配置。
 - `md:` 只发广播，不执行 shell；返回手环的是“已发送给 MacroDroid/Tasker: …”。
 
 ## 协议（手环 ↔ App）
 
 手环发出的 JSON 与旧版相同，但去掉了 `installId` 信任与配对：
 
-- `{v:1,type:"status",id}` → App 回 `{v:1,type:"status",id,ok:true,trusted:true,app:"bandcmd-android"}`
+- `{v:1,type:"status",id}` → App 回 `{v:1,type:"status",id,ok:true,trusted:true,app:"velacmd-android"}`
 - `{v:1,type:"bind",id}` → 回 `{v:1,type:"bind",id,ok:true,trusted:true}`（旧页面兼容）
 - `{v:1,type:"run",id,cmd}` → 回 `{v:1,type:"run",id,ok,exit,out}`，出错时有 `error`
 - 鉴权由官方 interconnect 的“包名 + 签名证书一致”完成；手环端不再显示配对码，手机端也没有 token/信任表。
@@ -147,7 +147,7 @@ bash tools/fetch-xms-sdk.sh
 > 证书与 SDK 都不要提交：`.gitignore` 已忽略 `rpk/sign/`、`*.pem`、`*.p12`、`*.jks`、`*.keystore`、`android/libs/xms-wearable-lib*`、`*.aar`。请不要使用网上公开的示例 keystore（`xmswearable` 等），那等于把改名/伪造安装包的能力公开。生成后请离线备份 `rpk/sign/`：丢失私钥后已安装用户无法覆盖升级，只能卸载重装。
 >
 > 本仓库当前 `dist/` 中的 APK 与 RPK 使用同一套自签证书：
-> SHA-256 指纹 `8A:7C:32:E1:1F:8C:2A:7E:10:40:99:A3:69:34:29:D4:57:F2:56:27:A1:E0:8B:57:3D:B5:5A:F9:9B:71:1F:A7`。
+> SHA-256 指纹 `87:E1:16:0F:30:CD:16:DF:C2:FD:91:BC:60:3B:B2:94:34:59:53:E5:26:C2:45:A0:1C:62:CE:09:67:58:2D:80`。
 > 自行重新生成证书后，两端需同时重新构建并重新发布。
 
 ### 手环 RPK
@@ -167,13 +167,13 @@ npx aiot release        # 产出 rpk/dist/*.rpk，使用 rpk/sign/release 证书
 ```bash
 export ANDROID_HOME=/opt/android-sdk
 cd android
-./build.sh              # 产出 dist/BandCmd.apk
+./build.sh              # 产出 dist/VelaCmd.apk
 ```
 
 - 需要 `platforms;android-34`、`build-tools;34.0.0`。
 - 签名 keystore 由 `rpk/sign/release/private.pem` + `certificate.pem` 在构建时转成临时 PKCS12，再给 APK 签名；所以 APK 与 RPK 证书天然一致（当前证书 SHA-256 见上）。替换 `rpk/sign/` 后两端需同时重新构建。
 - 小米穿戴 SDK 位于 `android/libs/xms-wearable-lib_1.4_release.jar`，由 `tools/fetch-xms-sdk.sh` 从官方示例包提取；仓库不分发（权利与限制见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)）。
-- Shizuku 依赖从 Maven Central 取 `dev.rikka.shizuku:api / provider / aidl / shared:13.1.5` 与 `androidx.annotation:annotation:1.3.0`，对应 `android/libs/shizuku-*.jar`、`annotation-1.3.0.jar`；UserService 的 AIDL 在 `android/aidl/io/github/dwvwvvwvwb/bandcmd/IShizukuShell.aidl`，由 `build-tools/34.0.0/aidl` 生成 Java 后与源码一起编译。
+- Shizuku 依赖从 Maven Central 取 `dev.rikka.shizuku:api / provider / aidl / shared:13.1.5` 与 `androidx.annotation:annotation:1.3.0`，对应 `android/libs/shizuku-*.jar`、`annotation-1.3.0.jar`；UserService 的 AIDL 在 `android/aidl/io/github/dwvwvvwvwb/velacmd/IShizukuShell.aidl`，由 `build-tools/34.0.0/aidl` 生成 Java 后与源码一起编译。
 
 ## 开源与许可
 
@@ -190,17 +190,17 @@ cd android
 |---|---|
 | 手机 App 显示“等待手环连接” | 小米运动健康是否已连上手环；AstroBox 是否还占着 BLE（划掉 AstroBox）；蓝牙开关重开；点 App **启动桥接服务** |
 | 显示“设备管理权限：未授予/申请失败” | 小米运动健康是否在前台/未被杀；打开运动健康看是否有权限弹窗；点 **申请设备权限**；仍不行时重启手机后再申请一次 |
-| 手环一直“正在连接手机…” | 手机 App 是否在运行且“消息监听：是”；手环 RPK 与 APK **包名/签名**是否一致（2.0.0 起均为 `io.github.dwvwvvwvwb.bandcmd`）；在手机 App 日志里看是否收到 `status` |
+| 手环一直“正在连接手机…” | 手机 App 是否在运行且“消息监听：是”；手环 RPK 与 APK **包名/签名**是否一致（2.0.0 起均为 `io.github.dwvwvvwvwb.velacmd`）；在手机 App 日志里看是否收到 `status` |
 | 收到消息但回传失败 | 看手机 App 日志里的 `回传失败 ...`；等 4 秒重试/重开 App；手环是否已熄屏或退回 |
-| `tx:` 报“需要授予所有文件访问权限” | 在 BandCmd App 点 **所有文件访问权限**；Termux 执行 `termux-setup-storage` |
-| `tx:` 超时 | Termux 是否被电池优化/冻结；`~/.termux/termux.properties` 中 `allow-external-apps=true` 并执行 `termux-reload-settings`；`/sdcard/Download/BandCmd/` 是否可写 |
+| `tx:` 报“需要授予所有文件访问权限” | 在 VelaCmd App 点 **所有文件访问权限**；Termux 执行 `termux-setup-storage` |
+| `tx:` 超时 | Termux 是否被电池优化/冻结；`~/.termux/termux.properties` 中 `allow-external-apps=true` 并执行 `termux-reload-settings`；`/sdcard/Download/VelaCmd/` 是否可写 |
 | 命令在 `sh` 里找不到工具 | 普通命令只有 Android 自带 toybox；装得多的工具请用 `tx:`（Termux） |
 | `ri:` 报“Shizuku 未运行” | 安装并启动 Shizuku（无线调试 / root / 电脑 adb），确认 Shizuku 通知栏常驻、未被系统杀后台 |
-| `ri:` 报“Shizuku 未授权” | BandCmd App 点 **Shizuku 授权 / 连接用户服务**，Shizuku 弹窗允许；或去 Shizuku → 已授权应用里开启 |
+| `ri:` 报“Shizuku 未授权” | VelaCmd App 点 **Shizuku 授权 / 连接用户服务**，Shizuku 弹窗允许；或去 Shizuku → 已授权应用里开启 |
 | `ri:` 报“用户服务未连接/连接超时” | 多等 1~2 秒重试；确认 Shizuku 在后台存活（电池优化设为无限制）；Shizuku 重启后再点一次 App 按钮 |
 | `ri:` 命令返回 Permission denied | 这是 ADB shell 也没有的权限（如访问其他 App 私有目录、改 `/system`）；改用 `su:`（有 root）或在 `tx:` 里用 Termux 用户身份 |
-| 升级后消息被静默丢弃 | 小米穿戴服务缓存了旧签名指纹：手环卸载旧 BandCmd，手机、手环各重启一次，重装本 RPK；确认 APK 与 RPK 都来自同一份 `dist/`、同一套证书 |
-| `md:` 不触发 | 见「MacroDroid / Tasker」一节的 adb 测试；确认 Action 是 `io.github.dwvwvvwvwb.bandcmd.ACTION_COMMAND`（2.0.0 起已换包名，旧宏要改 Action） |
+| 升级后消息被静默丢弃 | 小米穿戴服务缓存了旧签名指纹：手环卸载旧 VelaCmd，手机、手环各重启一次，重装本 RPK；确认 APK 与 RPK 都来自同一份 `dist/`、同一套证书 |
+| `md:` 不触发 | 见「MacroDroid / Tasker」一节的 adb 测试；确认 Action 是 `io.github.dwvwvvwvwb.velacmd.ACTION_COMMAND`（2.0.0 起已换包名，旧宏要改 Action） |
 
 ## 旧方案（AstroBox 插件 + Termux 轮询）
 

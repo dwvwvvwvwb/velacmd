@@ -1,5 +1,5 @@
 {
-  "name": "bandcmd",
+  "name": "velacmd",
   "version": "1.0.0",
   "description": "手环控制手机 Termux 执行命令",
   "engines": {

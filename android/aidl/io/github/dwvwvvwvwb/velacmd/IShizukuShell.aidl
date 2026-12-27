@@ -1,4 +1,4 @@
-package io.github.dwvwvvwvwb.bandcmd;
+package io.github.dwvwvvwvwb.velacmd;
 
 interface IShizukuShell {
     // Shizuku 服务端保留的销毁方法（transaction code 固定）

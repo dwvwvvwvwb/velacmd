@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.dwvwvvwvwb.bandcmd">
+    package="io.github.dwvwvvwvwb.velacmd">
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
@@ -43,7 +43,7 @@
         <!-- Shizuku：通过 ContentProvider 接收 Shizuku 服务端的 binder -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="io.github.dwvwvvwvwb.bandcmd.shizuku"
+            android:authorities="io.github.dwvwvvwvwb.velacmd.shizuku"
             android:enabled="true"
             android:exported="true"
             android:multiprocess="false"

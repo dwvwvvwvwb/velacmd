@@ -1,4 +1,4 @@
-package io.github.dwvwvvwvwb.bandcmd;
+package io.github.dwvwvvwvwb.velacmd;
 
 import android.content.ComponentName;
 import android.content.Context;
@@ -94,7 +94,7 @@ public final class ShizukuShell {
                             public void run() {
                                 bindLocked();
                             }
-                        }, "bandcmd-shizuku-bind").start();
+                        }, "velacmd-shizuku-bind").start();
                     }
                 }
             });
@@ -125,7 +125,7 @@ public final class ShizukuShell {
                     public void run() {
                         bindLocked();
                     }
-                }, "bandcmd-shizuku-bind").start();
+                }, "velacmd-shizuku-bind").start();
             }
         } catch (Throwable t) {
             state = "状态读取失败: " + t.getMessage();
@@ -213,7 +213,7 @@ public final class ShizukuShell {
                 new ComponentName(appCtx.getPackageName(), ShizukuShellService.class.getName()))
                 .daemon(false)
                 .processNameSuffix("shizuku")
-                .tag("bandcmd-shizuku-shell")
+                .tag("velacmd-shizuku-shell")
                 .debuggable(false)
                 .version(1);
     }
@@ -269,13 +269,13 @@ public final class ShizukuShell {
         if (!isAlive()) {
             r.ok = false;
             r.exit = -2;
-            r.error = "Shizuku 未运行：请安装并启动 Shizuku（无线调试 / root / 电脑 adb），再在 BandCmd App 点「Shizuku 授权」";
+            r.error = "Shizuku 未运行：请安装并启动 Shizuku（无线调试 / root / 电脑 adb），再在 VelaCmd App 点「Shizuku 授权」";
             return r;
         }
         if (!hasPermission()) {
             r.ok = false;
             r.exit = -2;
-            r.error = "Shizuku 未授权：在 BandCmd App 里点「Shizuku 授权」同意授权后再试";
+            r.error = "Shizuku 未授权：在 VelaCmd App 里点「Shizuku 授权」同意授权后再试";
             return r;
         }
         IShizukuShell svc = acquireService();

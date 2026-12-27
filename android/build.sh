@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 用 Android SDK 命令行工具直接构建 BandCmd 手机端 APK（不依赖 Gradle/AndroidX）。
+# 用 Android SDK 命令行工具直接构建 VelaCmd 手机端 APK（不依赖 Gradle/AndroidX）。
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$ROOT/.." && pwd)"
@@ -11,10 +11,10 @@ DIST="$REPO/dist"
 # 小米穿戴 SDK 不入库，由 tools/fetch-xms-sdk.sh 下载并校验（权利归小米，见 THIRD_PARTY_NOTICES.md）
 XMS="$ROOT/libs/xms-wearable-lib_1.4_release.jar"
 SHIZUKU_JARS="$ROOT/libs/shizuku-api-13.1.5.jar:$ROOT/libs/shizuku-aidl-13.1.5.jar:$ROOT/libs/shizuku-shared-13.1.5.jar:$ROOT/libs/shizuku-provider-13.1.5.jar:$ROOT/libs/annotation-1.3.0.jar"
-KS="$OUT/bandcmd.p12"
-KS_PASS="bandcmd-local"
-KEY_ALIAS="bandcmd"
-APK_NAME="BandCmd.apk"
+KS="$OUT/velacmd.p12"
+KS_PASS="velacmd-local"
+KEY_ALIAS="velacmd"
+APK_NAME="VelaCmd.apk"
 
 if [ ! -f "$XMS" ]; then
   echo "缺少小米穿戴 SDK: $XMS" >&2
@@ -44,7 +44,7 @@ echo "[1/7] aapt2 compile + link"
   --auto-add-overlay
 
 echo "[1.5/7] aidl"
-AIDL="$ROOT/aidl/io/github/dwvwvvwvwb/bandcmd/IShizukuShell.aidl"
+AIDL="$ROOT/aidl/io/github/dwvwvvwvwb/velacmd/IShizukuShell.aidl"
 "$BT/aidl" -I "$ROOT/aidl" -o "$OUT/gen" "$AIDL"
 
 echo "[2/7] javac"

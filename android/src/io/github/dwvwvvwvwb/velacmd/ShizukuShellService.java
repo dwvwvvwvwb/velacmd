@@ -1,4 +1,4 @@
-package io.github.dwvwvvwvwb.bandcmd;
+package io.github.dwvwvvwvwb.velacmd;
 
 import android.content.Context;
 
@@ -83,7 +83,7 @@ public class ShizukuShellService extends IShizukuShell.Stub {
                         }
                     }
                 }
-            }, "bandcmd-shizuku-reader");
+            }, "velacmd-shizuku-reader");
             reader.setDaemon(true);
             reader.start();
 
