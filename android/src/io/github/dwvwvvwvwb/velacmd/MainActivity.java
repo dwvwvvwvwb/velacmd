@@ -2,6 +2,8 @@ package io.github.dwvwvvwvwb.velacmd;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -13,14 +15,25 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.graphics.Typeface;
+import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private TextView statusView;
     private TextView logView;
+    private LinearLayout libList;
+    private long lastLibStamp = -1L;
+    private String lastLibRaw = "";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override
@@ -36,6 +49,13 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         statusView = (TextView) findViewById(R.id.status);
         logView = (TextView) findViewById(R.id.log);
+        libList = (LinearLayout) findViewById(R.id.libList);
+        findViewById(R.id.btnAddLib).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showLibDialog(null);
+            }
+        });
 
         findViewById(R.id.btnStart).setOnClickListener(new View.OnClickListener() {
             @Override
@@ -96,6 +116,7 @@ public class MainActivity extends Activity {
         super.onResume();
         handler.removeCallbacks(tick);
         handler.post(tick);
+        refreshLib(true);
     }
 
     @Override
@@ -225,5 +246,148 @@ public class MainActivity extends Activity {
                 "最近事件：" + (BridgeService.LAST_EVENT.isEmpty() ? "（无）" : BridgeService.LAST_EVENT)
         );
         logView.setText(BridgeLog.dump());
+        refreshLib(false);
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private void refreshLib(boolean force) {
+        if (libList == null) return;
+        long stamp = CommandStore.changedAt(this);
+        String raw = CommandStore.raw(this);
+        if (!force && stamp == lastLibStamp && raw.equals(lastLibRaw)) return;
+        lastLibStamp = stamp;
+        lastLibRaw = raw;
+        libList.removeAllViews();
+        JSONArray arr = CommandStore.load(this);
+        if (arr.length() == 0) {
+            TextView empty = new TextView(this);
+            empty.setText("（还没有快捷命令）点上面「添加命令」，或在手环快捷页点「＋当前」收藏。");
+            empty.setTextColor(0xFF7F8998);
+            empty.setTextSize(12);
+            libList.addView(empty);
+            return;
+        }
+        for (int i = 0; i < arr.length(); i++) {
+            final JSONObject item = arr.optJSONObject(i);
+            if (item == null) continue;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setBackgroundColor(0xFF1A1F29);
+            row.setPadding(dp(10), dp(8), dp(6), dp(8));
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.bottomMargin = dp(6);
+            row.setLayoutParams(rlp);
+
+            LinearLayout main = new LinearLayout(this);
+            main.setOrientation(LinearLayout.VERTICAL);
+            main.setLayoutParams(new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            main.setClickable(true);
+            TextView name = new TextView(this);
+            name.setText(item.optString("name"));
+            name.setTextColor(0xFFF0F4FA);
+            name.setTextSize(14);
+            name.setTypeface(Typeface.DEFAULT_BOLD);
+            TextView cmd = new TextView(this);
+            cmd.setText(item.optString("cmd"));
+            cmd.setTextColor(0xFF9FB0C0);
+            cmd.setTextSize(12);
+            cmd.setTypeface(Typeface.MONOSPACE);
+            cmd.setMaxLines(2);
+            cmd.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            main.addView(name);
+            main.addView(cmd);
+            main.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showLibDialog(item);
+                }
+            });
+            row.addView(main);
+
+            Button del = new Button(this);
+            del.setText("删");
+            del.setTextSize(12);
+            del.setMinWidth(0);
+            del.setMinimumWidth(0);
+            del.setPadding(0, 0, 0, 0);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(50), dp(40));
+            del.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    confirmDeleteLib(item);
+                }
+            });
+            row.addView(del, dlp);
+            libList.addView(row);
+        }
+    }
+
+    private void showLibDialog(final JSONObject existing) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(6), dp(18), 0);
+
+        final EditText name = new EditText(this);
+        name.setHint("名称（手环列表上显示，短一点）");
+        name.setSingleLine(true);
+        name.setTextSize(14);
+        name.setText(existing == null ? "" : existing.optString("name"));
+
+        final EditText cmd = new EditText(this);
+        cmd.setHint("完整命令，如 ri:pm list packages -3");
+        cmd.setTextSize(14);
+        cmd.setTypeface(Typeface.MONOSPACE);
+        cmd.setGravity(Gravity.TOP);
+        cmd.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        cmd.setMaxLines(5);
+        cmd.setVerticalScrollBarEnabled(true);
+        cmd.setText(existing == null ? "" : existing.optString("cmd"));
+
+        box.addView(name);
+        box.addView(cmd);
+
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle(existing == null ? "添加快捷命令" : "编辑快捷命令")
+                .setView(box)
+                .setPositiveButton("保存", null)
+                .setNegativeButton("取消", null)
+                .create();
+        dlg.show();
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String id = existing == null ? "" : existing.optString("id");
+                JSONArray arr = CommandStore.saveItem(MainActivity.this, id,
+                        name.getText().toString(), cmd.getText().toString());
+                if (arr == null) {
+                    Toast.makeText(MainActivity.this,
+                            "保存失败：名称和命令不能为空；最多 20 条、名称 16 字、命令 512 字、整库约 6KB",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                dlg.dismiss();
+                refreshLib(true);
+            }
+        });
+    }
+
+    private void confirmDeleteLib(final JSONObject item) {
+        new AlertDialog.Builder(this)
+                .setTitle("删除快捷命令")
+                .setMessage(item.optString("name") + "\n" + item.optString("cmd"))
+                .setPositiveButton("删除", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        CommandStore.delete(MainActivity.this, item.optString("id"));
+                        refreshLib(true);
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 }

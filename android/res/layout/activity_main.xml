@@ -101,7 +101,39 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:text="命令执行方式（在手环上直接输入，无需额外控件）"
+            android:text="快捷命令库（手环命令页右滑第二页）"
+            android:textColor="#ffffff"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:lineSpacingExtra="3dp"
+            android:text="长命令在这里用手机输入法编辑，保存后手环滑到第二页即可看到；在手环上也支持添加（收藏当前命令）、修改、删除，改动会同步回这里。手环端不保存命令库。最多 20 条，名称 16 字以内，命令 512 字以内。"
+            android:textColor="#9fb0c0"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnAddLib"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:text="添加命令" />
+
+        <LinearLayout
+            android:id="@+id/libList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="命令执行方式（手环命令框与快捷命令库共用）"
             android:textColor="#ffffff"
             android:textSize="15sp"
             android:textStyle="bold" />

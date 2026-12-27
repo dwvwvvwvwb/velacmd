@@ -25,8 +25,8 @@ VelaCmd 手机 App（xms-wearable-lib 1.4，前台常驻）
 
 ## 交付文件
 
-- `dist/VelaCmd.apk` — 手机端 v2.0.0（versionCode 5，Android 8+ / minSdk 26 / targetSdk 34），内置 Shizuku API 13.1.5
-- `dist/io.github.dwvwvvwvwb.velacmd.release.2.0.0.rpk` — 手环端 v2.0.0（versionCode 9；结果区为可缩放/拖动画布，图标已清理残影）
+- `dist/VelaCmd.apk` — 手机端 v2.1.0（versionCode 7，Android 8+ / minSdk 26 / targetSdk 34），内置 Shizuku API 13.1.5；新增「快捷命令库」管理界面
+- `dist/io.github.dwvwvvwvwb.velacmd.release.2.1.5.rpk` — 手环端 v2.1.5（versionCode 19；密码页右滑直接退出应用，不再卡在锁屏页）
 - `android/` — 手机端源码与 `build.sh`
 - `rpk/` — 手环端源码
 - `tools/fetch-xms-sdk.sh` — 下载并校验小米穿戴 SDK（不入库）
@@ -36,13 +36,13 @@ VelaCmd 手机 App（xms-wearable-lib 1.4，前台常驻）
 SHA-256：
 
 ```
-e5db8cdcc134edc17232e3f97e4e2a1653c2b097eb7bb4536381186b738dbb55  VelaCmd.apk
-369cb020b8569e81e6da7b7dd45b328a7250bd8694547a387e1044ef5156ff0a  io.github.dwvwvvwvwb.velacmd.release.2.0.0.rpk
+33fe00e62bf4534be0cd6fb5d45f284f0d5f17a6e43ea75a7810d96506da9056  VelaCmd.apk
+942eb86f5a3cb23cab37bb47df16e5df1ac5acc533ccc1ea0dee734f134d9316  io.github.dwvwvvwvwb.velacmd.release.2.1.5.rpk
 ```
 
 ## 安装
 
-> **2.0.0 是破坏性变更**：包名由 `com.example.bandcmd` 改为 `io.github.dwvwvvwvwb.velacmd`，与 1.x 互不覆盖。装过 1.x（含旧 APK / 旧 RPK）的请先：① 手机卸载旧 BandCmd（`com.example.bandcmd`）；② 手环卸载旧 BandCmd 快应用；③ 按下面步骤重新安装 APK 和 RPK（本地设置会重置）。
+> **2.0.x 是破坏性变更**：包名由 `com.example.bandcmd` 改为 `io.github.dwvwvvwvwb.velacmd`，与 1.x 互不覆盖。装过 1.x（含旧 APK / 旧 RPK）的请先：① 手机卸载旧 BandCmd（`com.example.bandcmd`）；② 手环卸载旧 BandCmd 快应用；③ 按下面步骤重新安装 APK 和 RPK（本地设置会重置）。
 
 ### 1. 手机
 
@@ -51,7 +51,7 @@ e5db8cdcc134edc17232e3f97e4e2a1653c2b097eb7bb4536381186b738dbb55  VelaCmd.apk
 3. 确认手机已安装并登录 **小米运动健康**，手环已在其设备列表里连接。
 4. 若之前装过旧的 AstroBox 插件 / Termux 脚本，现在可以停掉 Termux 轮询脚本（`pkill -f bandcmd` 或直接不用）；旧插件不装也不影响。若 AstroBox 正连着，请先从 AstroBox 断开设备，让小米运动健康重新连上手环。
 5. 回到 VelaCmd App，状态区应显示：
-   - 顶部 `VelaCmd v2.0.0(5)`
+   - 顶部 `VelaCmd v2.1.0(7)`
    - 服务状态：运行中
    - 手环节点：`xxx / <nodeId>`
    - 设备管理权限：已授予
@@ -59,7 +59,7 @@ e5db8cdcc134edc17232e3f97e4e2a1653c2b097eb7bb4536381186b738dbb55  VelaCmd.apk
 
 ### 2. 手环
 
-1. 用 AstroBox 或表盘自定义工具把 `io.github.dwvwvvwvwb.velacmd.release.2.0.0.rpk` 侧载进手环。
+1. 用 AstroBox 或表盘自定义工具把 `io.github.dwvwvvwvwb.velacmd.release.2.1.5.rpk` 侧载进手环。
 2. **装完后关闭/划掉 AstroBox**，确认手环重新连回小米运动健康（侧载时 AstroBox 占用的 BLE 通道要释放）。
 3. 手环打开 VelaCmd → 输入 PIN（旧版已有 PIN 会保留；重装则重新设置）→ 显示“正在连接手机…”→ 手机 App 回复后自动进入命令页。不再有配对码页面，也不需要 `trust`。
 
@@ -85,6 +85,22 @@ e5db8cdcc134edc17232e3f97e4e2a1653c2b097eb7bb4536381186b738dbb55  VelaCmd.apk
 - 普通 App 的 `/system/bin/sh` 能力有限（没有 apt/pip/git，`pm`/`dumpsys` 等只能做普通 App 能做的事）；需要完整 shell 或 Termux 里装的工具就用 `tx:`，需要 root 就用 `su:`。
 - 结果区是“相册看大图”式的文本画布（1.4.2 起）：手机回的 `out` 按 `\n` 逐行渲染，不自动折行；画布给明确宽高并禁止行压缩（1.4.1 的一堆点就是 scroll 把多行压成 1–2px 高导致的）。默认 100%（22px 字号），在结果窗口里上下左右拖动平移；底部 **缩小 / 适应 / 放大** 调整缩放，右上角百分比按钮点一下回到 100%。「适应」会把整块结果尽量缩到窗口内（最小 40%），看不到全部时仍可拖动。设置页已去掉「结果换行」开关。
 - 手环端 30 秒超时，手机端执行超时 20 秒；输出最多回传 2 KB（超出截断），命令最长 512 字符。
+
+### 快捷命令库（命令页右滑第二页）
+
+长命令不适合在手环键盘上打，所以命令库只在**手机 App** 持久化，手环每次进入第二页时通过官方通道拉取（手环不保存）：
+
+- **手机端**：VelaCmd App 里「快捷命令库」→「添加命令」，填写名称（手环列表显示，≤16 字）和完整命令（≤512 字）；点条目编辑，点「删」删除。最多 20 条、整库约 6KB。
+- **手环端**：命令页（输入页）向右滑进入「快捷命令 N」页：
+  - 点命令**名称** → 把命令填入输入框，回到第一页并弹出键盘，方便改参数后再执行；
+  - **长按**名称 → 该行展开「改 / 删」两个按钮（再长按一次收起）；长按松手不会触发「点名称填入」，松手后可直接点改/删；
+  - **改** → 进入编辑页：顶栏左侧「取消」、右侧「设置」变为「保存」，点「名称 / 命令」字段切换后用键盘编辑（手环键盘只能输入英文/数字/符号；中文名称请到手机上改）；
+  - **删** → 底部出现确认条，再点「删除」；
+  - 右上 **＋当前** → 把第一页当前输入框里的命令收藏为快捷命令，只需再输入一个短名称；
+  - 每次滑入本页、或从设置页返回时都会重新向手机拉取，手机上的增删改立即生效；手环上的增删改由手机 App 落库并同步回手机界面。
+- 所有快捷命令仍按前缀（`ri:` / `tx:` / `md:` / `su:` / 直接命令）分发，和手打命令完全一致。
+- 左滑回第一页；在快捷页按返回会先回第一页，不会直接退出快应用。
+- 键盘弹出时，只有在按键上按下的那一行此刻已经滚到最右端，左滑才会翻到快捷库；没到底时这一整次滑动只滚键盘，中途滚到底也不算（下次按下才算）。命令框/按钮/历史区域左滑不受此限制。
 
 ### Termux 模式（`tx:`）一次性设置
 

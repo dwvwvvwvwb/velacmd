@@ -4,16 +4,19 @@
   <div class="page">
     <div class="toolbar">
       <div class="kbbtn" if="{{mode === 'ready'}}" @click="toggleKb">
-        <text class="kbbtntext" if="{{kbVisible}}">收起</text>
-        <text class="kbbtntext" else="">键盘</text>
+        <text class="kbbtntext" if="{{page === 1 && libEditing}}">取消</text>
+        <text class="kbbtntext" if="{{page === 1 && !libEditing}}">命令</text>
+        <text class="kbbtntext" if="{{page === 0 && kbVisible}}">收起</text>
+        <text class="kbbtntext" if="{{page === 0 && !kbVisible}}">键盘</text>
       </div>
       <div class="kbbtn" if="{{mode === 'result'}}" @click="backToReady">
         <text class="kbbtntext">返回</text>
       </div>
       <div class="kbspacer" if="{{mode !== 'ready' && mode !== 'result'}}"></div>
-      <text class="brand">VelaCmd</text>
-      <div class="setbtn" @click="goSettings">
-        <text class="setbtntext">设置</text>
+      <text class="brand" if="{{showTitle}}">VelaCmd</text>
+      <div class="setbtn {{mode === 'ready' && page === 1 && libEditing ? 'setbtn-save' : ''}}" @click="onSetBtn">
+        <text class="setbtntext" if="{{mode === 'ready' && page === 1 && libEditing}}">保存</text>
+        <text class="setbtntext" else="">设置</text>
       </div>
     </div>
 
@@ -27,31 +30,93 @@
     </div>
 
     <div class="ready" if="{{mode === 'ready'}}">
-      <text class="cmddisplay" if="{{cmd}}" @click="showKb">{{cmd}}</text>
-      <text class="cmddisplay emptycmd" else="" @click="showKb">点此输入命令</text>
-      <div class="btnrow">
-        <input class="btn run" type="button" value="执行" @click="run"></input>
-        <input class="btn" type="button" value="清空" @click="clearCmd"></input>
-      </div>
-
-      <div class="histwrap" if="{{!kbVisible}}">
-        <div class="histhead">
-          <text class="histlabel">历史 ({{history.length}})</text>
-          <text class="histtip" if="{{history.length > 0}}">长按删除</text>
-        </div>
-        <scroll class="hist" scroll-y="{{true}}">
-          <div class="histlist" if="{{history.length > 0}}">
-            <text class="histitem" for="{{c in history}}" @click="selectHistory(c)" @longpress="deleteHistory(c)">{{c}}</text>
+      <swiper
+        id="mainSwiper"
+        class="swiper"
+        index="{{page}}"
+        indicator="{{!kbVisible && !libEditing}}"
+        enableswipe="{{!libEditing && swipeOk}}"
+        @change="onPageChange"
+      >
+        <div class="swpage">
+          <text class="cmddisplay" if="{{cmd}}" @touchstart="allowSwipe" @click="showKb">{{cmd}}</text>
+          <text class="cmddisplay emptycmd" else="" @touchstart="allowSwipe" @click="showKb">点此输入命令</text>
+          <div class="btnrow" @touchstart="allowSwipe">
+            <input class="btn run" type="button" value="执行" @click="run"></input>
+            <input class="btn" type="button" value="清空" @click="clearCmd"></input>
           </div>
-          <text class="empty" else="">暂无历史</text>
-        </scroll>
-      </div>
 
-      <shellkbd
-        if="{{kbVisible}}"
-        @complete="onComplete"
-        @delete="onDel"
-      ></shellkbd>
+          <div class="histwrap" if="{{!kbVisible}}" @touchstart="allowSwipe">
+            <div class="histhead">
+              <text class="histlabel">历史 ({{history.length}})</text>
+              <text class="histtip" if="{{history.length > 0}}">长按删除</text>
+            </div>
+            <scroll class="hist" scroll-y="{{true}}">
+              <div class="histlist" if="{{history.length > 0}}">
+                <text class="histitem" for="{{c in history}}" @click="selectHistory(c)" @longpress="deleteHistory(c)">{{c}}</text>
+              </div>
+              <text class="empty" else="">暂无历史</text>
+            </scroll>
+          </div>
+
+          <shellkbd
+            if="{{kbVisible}}"
+            @complete="onComplete"
+            @delete="onDel"
+            @kbstate="onKbState"
+          ></shellkbd>
+        </div>
+
+        <div class="swpage">
+          <div class="libwrap" if="{{!libEditing}}">
+            <div class="libhead">
+              <text class="libtitle">快捷命令 {{lib.length}}</text>
+              <div class="libadd" @click="libAddFromCmd">
+                <text class="libaddtext">＋当前</text>
+              </div>
+            </div>
+            <scroll class="libscroll" scroll-y="{{true}}">
+              <div class="liblist" if="{{lib.length > 0}}">
+                <div class="librow {{libActId === it.id ? 'librow-active' : ''}}" for="{{it in lib}}">
+                  <div class="libmain" @touchstart="libTouchStart" @click="libFill(it)" @longpress="libToggleAct(it)">
+                    <text class="libname">{{it.nameShow}}</text>
+                    <text class="libcmd">{{it.cmdShow}}</text>
+                  </div>
+                  <div class="libact" if="{{libActId === it.id}}">
+                    <div class="libbtn" @click="libEdit(it)">
+                      <text class="libbtntext">改</text>
+                    </div>
+                    <div class="libbtn libbtn-del" @click="libAskDel(it)">
+                      <text class="libbtntext">删</text>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <text class="empty" else="">{{libError ? libError : '暂无快捷命令'}}</text>
+              <text class="libtip" if="{{lib.length > 0}}">{{libError ? libError : '点名称填入 · 长按改/删'}}</text>
+            </scroll>
+            <div class="libconfirm" if="{{libDelId}}">
+              <text class="libconfirmtext">删除「{{libDelName}}」？</text>
+              <div class="libconfirmrow">
+                <input class="libcbtn" type="button" value="取消" @click="libCancelDel"></input>
+                <input class="libcbtn libcbtn-del" type="button" value="删除" @click="libDoDel"></input>
+              </div>
+            </div>
+          </div>
+          <div class="libwrap" if="{{libEditing}}">
+            <text class="libediterr" if="{{libEditErr}}">{{libEditErr}}</text>
+            <div class="libfield {{libField === 'name' ? 'libfield-active' : ''}}" @click="libSetField('name')">
+              <text class="libflabel">名称</text>
+              <text class="libfval">{{libNameShow}}</text>
+            </div>
+            <div class="libfield {{libField === 'cmd' ? 'libfield-active' : ''}}" @click="libSetField('cmd')">
+              <text class="libflabel">命令</text>
+              <text class="libfval libfval-cmd">{{libCmdShow}}</text>
+            </div>
+            <shellkbd @complete="onComplete" @delete="onDel"></shellkbd>
+          </div>
+        </div>
+      </swiper>
     </div>
 
     <div class="running" if="{{mode === 'running'}}">
@@ -83,10 +148,12 @@
 <script>
 import comm from "../../common/comm.js";
 import store from "../../common/store.js";
+import { getDeviceInfo, canShowTitle } from "../../common/device.js";
 import { nowId } from "../../common/util.js";
 import router from "@system.router";
 
 const STATUS_TIMEOUT = 1600;
+
 
 // 结果区改成可缩放的文本画布（类似相册看大图）：不自动折行，按原始行逐行渲染，
 // 每行一个 <text>，整块画布给明确宽高（否则 scroll 会压缩子项，多行会被挤成一条点），
@@ -126,6 +193,32 @@ function expandTabs(line) {
       out += ch;
       col += 1;
     }
+  }
+  return out;
+}
+
+function shortText(s, max) {
+  const t = String(s == null ? "" : s);
+  return t.length > max ? t.slice(0, max) + "…" : t;
+}
+
+function tailText(s, max) {
+  const t = String(s == null ? "" : s);
+  return t.length > max ? "…" + t.slice(-max) : t;
+}
+
+function mapLibItems(items) {
+  const out = [];
+  if (!items || !items.length) return out;
+  for (let i = 0; i < items.length; i++) {
+    const x = items[i] || {};
+    out.push({
+      id: String(x.id == null ? "" : x.id),
+      name: String(x.name == null ? "" : x.name),
+      cmd: String(x.cmd == null ? "" : x.cmd),
+      nameShow: shortText(x.name, 12),
+      cmdShow: shortText(x.cmd, 26),
+    });
   }
   return out;
 }
@@ -191,6 +284,33 @@ export default {
     flowSeq: 0,
     historyLimit: 16,
     kbVisible: true,
+    showTitle: false,
+    page: 0,
+    lib: [],
+    libError: "",
+    libSeq: 0,
+    libEditing: false,
+    libEditNew: false,
+    libEditId: "",
+    libName: "",
+    libCmd: "",
+    libField: "name",
+    libEditErr: "",
+    libDelId: "",
+    libDelName: "",
+    libActId: "",
+    libLongPress: false,
+    // 是否允许 swiper 跟手翻页：键盘可见时只有按在键盘上且该行已滚到最右端才放开
+    swipeOk: true,
+  },
+  computed: {
+    libNameShow() {
+      return this.libName ? this.libName : "（未填写）";
+    },
+    libCmdShow() {
+      if (!this.libCmd) return "（未填写）";
+      return tailText(this.libCmd, 16);
+    },
   },
   async onShow() {
     if (!this.$app.$def.unlocked) {
@@ -203,11 +323,16 @@ export default {
     } catch (e) {}
     this.history = await store.getJSON("history", []);
     this.historyLimit = this.$app.$def.historyLimit || 16;
+    const tv = await store.get("titleVisible", "1");
+    this.showTitle = tv !== "0" && canShowTitle(await getDeviceInfo());
 
     if (this.mode === "init" || this.mode === "connecting") {
       this.startConnecting();
     }
     if (this.mode === "result") this.applyResult(this.result);
+    if (this.mode === "ready" && this.page === 1 && !this.libEditing) {
+      this.loadLib();
+    }
   },
   onMessage(txt) {
     let r = null;
@@ -252,13 +377,16 @@ export default {
     const seq = this.stopFlow();
     this.mode = "connecting";
     this.kbVisible = false;
+    this.swipeOk = true;
     const loop = async () => {
       if (this.flowSeq !== seq || this.mode !== "connecting") return;
       const r = await this.request("status", {}, STATUS_TIMEOUT);
       if (this.flowSeq !== seq || this.mode !== "connecting") return;
       if (r && r.trusted) {
         this.mode = "ready";
+        this.page = 0;
         this.kbVisible = true;
+        this.swipeOk = false;
         return;
       }
       this.connTimer = setTimeout(loop, 400);
@@ -269,6 +397,10 @@ export default {
     const cmd = this.cmd.trim();
     if (!cmd) return;
     this.stopFlow();
+    this.page = 0;
+    this.libEditing = false;
+    this.libDelId = "";
+    this.libActId = "";
     this.hideKb();
     this.mode = "running";
     this.result = "";
@@ -346,38 +478,263 @@ export default {
     this.cmd = "";
   },
   showKb() {
-    if (this.mode === "ready") this.kbVisible = true;
+    if (this.mode === "ready") {
+      this.kbVisible = true;
+      this.swipeOk = false;
+    }
   },
   hideKb() {
     this.kbVisible = false;
+    this.swipeOk = true;
   },
   toggleKb() {
     if (this.mode !== "ready") return;
+    if (this.page === 1) {
+      if (this.libEditing) {
+        this.libCancelEdit();
+        return;
+      }
+      this.setPage(0);
+      this.libActId = "";
+      this.kbVisible = true;
+      this.swipeOk = false;
+      return;
+    }
     this.kbVisible = !this.kbVisible;
+    // 键盘收起时随便滑都能翻页；键盘弹出后要先把某一行划到底
+    this.swipeOk = !this.kbVisible;
+  },
+  // 键盘行上报：手指按下/松开时该行是否已经在最右端
+  onKbState(e) {
+    const d = e && e.detail !== undefined ? e.detail : e;
+    this.swipeOk = !!(d && d.allow);
+  },
+  // 按在键盘以外的区域（命令框/按钮/历史）时允许翻页
+  allowSwipe() {
+    if (!this.swipeOk) this.swipeOk = true;
+  },
+  setPage(idx) {
+    this.page = idx;
+    try {
+      const sw = this.$element("mainSwiper");
+      if (sw && sw.swipeTo) sw.swipeTo({ index: idx });
+    } catch (e) {}
+  },
+  onPageChange(e) {
+    let idx = 0;
+    if (e && e.detail && e.detail.index !== undefined) idx = e.detail.index;
+    else if (e && e.index !== undefined) idx = e.index;
+    this.page = idx;
+    this.libActId = "";
+    this.libLongPress = false;
+    this.swipeOk = true;
+    if (idx === 1) {
+      // 进入快捷页就收键盘，确保整页可滑动；每次进入都向手机重新拉取（手环不保存命令库）。
+      this.kbVisible = false;
+      this.libDelId = "";
+      this.loadLib();
+    }
+  },
+  applyLib(items) {
+    this.lib = mapLibItems(items);
+    this.libError = "";
+    if (this.libActId) {
+      let hit = false;
+      for (let i = 0; i < this.lib.length; i++) {
+        if (this.lib[i].id === this.libActId) hit = true;
+      }
+      if (!hit) this.libActId = "";
+    }
+  },
+  async loadLib() {
+    const seq = (this.libSeq || 0) + 1;
+    this.libSeq = seq;
+    const r = await this.request("liblist", {}, 3000);
+    if (this.libSeq !== seq) return;
+    if (r && r.ok && r.items) {
+      this.applyLib(r.items);
+    } else {
+      this.libError = this.lib.length > 0 ? "刷新失败，显示上次列表" : "未连接手机，无法读取快捷命令";
+    }
+  },
+  // 手指按下：清掉上一次长按留下的标记。
+  // Vela 长按松手后还会补发一次 click，不拦住就会立刻跳回输入页。
+  libTouchStart() {
+    this.libLongPress = false;
+  },
+  // 点名称：把命令填入输入框，切回第一页并弹出键盘，方便改参数后再执行
+  libFill(it) {
+    if (this.libLongPress) {
+      this.libLongPress = false;
+      return;
+    }
+    if (!it || !it.cmd) return;
+    this.libActId = "";
+    this.libDelId = "";
+    this.cmd = it.cmd;
+    this.setPage(0);
+    this.kbVisible = true;
+    this.swipeOk = false;
+  },
+  // 长按：展开该条的「改 / 删」，再长按一次收起
+  libToggleAct(it) {
+    if (!it) return;
+    this.libLongPress = true;
+    this.libDelId = "";
+    this.libActId = this.libActId === it.id ? "" : it.id;
+  },
+  // 右上「＋当前」：把当前输入框里的命令收藏为快捷命令（只需再输入名称）
+  libAddFromCmd() {
+    this.libEditing = true;
+    this.libEditNew = true;
+    this.libEditId = "";
+    this.libName = "";
+    this.libCmd = String(this.cmd || "").trim();
+    this.libField = "name";
+    this.libEditErr = "";
+    this.libDelId = "";
+    this.libActId = "";
+  },
+  libEdit(it) {
+    if (!it) return;
+    this.libEditing = true;
+    this.libEditNew = false;
+    this.libEditId = it.id;
+    this.libName = it.name;
+    this.libCmd = it.cmd;
+    this.libField = "cmd";
+    this.libEditErr = "";
+    this.libDelId = "";
+    this.libActId = "";
+  },
+  libCancelEdit() {
+    this.libEditing = false;
+    this.libEditErr = "";
+  },
+  libSetField(f) {
+    this.libField = f === "cmd" ? "cmd" : "name";
+    this.libEditErr = "";
+  },
+  async libSaveEdit() {
+    const name = String(this.libName || "").trim();
+    const cmd = String(this.libCmd || "").trim();
+    if (!name) {
+      this.libField = "name";
+      this.libEditErr = "请填名称";
+      return;
+    }
+    if (!cmd) {
+      this.libField = "cmd";
+      this.libEditErr = "请填命令";
+      return;
+    }
+    this.libEditErr = "";
+    const r = await this.request("libsave", {
+      itemId: this.libEditId || "",
+      name: name,
+      cmd: cmd,
+    }, 4000);
+    if (!r) {
+      this.libEditErr = "手机未响应";
+      return;
+    }
+    if (!r.ok) {
+      this.libEditErr = "保存失败超限";
+      return;
+    }
+    this.applyLib(r.items);
+    this.libEditing = false;
+    this.libEditNew = false;
+    this.libEditId = "";
+  },
+  libAskDel(it) {
+    if (!it) return;
+    this.libActId = "";
+    this.libDelId = it.id;
+    this.libDelName = it.name;
+  },
+  libCancelDel() {
+    this.libDelId = "";
+    this.libDelName = "";
+  },
+  async libDoDel() {
+    const id = this.libDelId;
+    if (!id) return;
+    const r = await this.request("libdel", { itemId: id }, 4000);
+    this.libDelId = "";
+    this.libDelName = "";
+    if (r && r.ok) {
+      this.applyLib(r.items);
+    } else {
+      this.libError = "删除失败：手机未响应";
+    }
   },
   onComplete(e) {
-    if (this.cmd.length >= 512) return;
     const d = e && e.detail !== undefined ? e.detail : e;
     const ch = d && d.content !== undefined ? d.content : d;
     if (ch === undefined || ch === null || ch === "") return;
-    this.cmd += String(ch);
+    const s = String(ch);
+    if (this.mode === "ready" && this.libEditing) {
+      if (this.libField === "name") {
+        if (this.libName.length < 16) this.libName += s;
+      } else if (this.libCmd.length < 512) {
+        this.libCmd += s;
+      }
+      this.libEditErr = "";
+      return;
+    }
+    if (this.cmd.length >= 512) return;
+    this.cmd += s;
   },
   onDel() {
+    if (this.mode === "ready" && this.libEditing) {
+      if (this.libField === "name") this.libName = this.libName.slice(0, -1);
+      else this.libCmd = this.libCmd.slice(0, -1);
+      this.libEditErr = "";
+      return;
+    }
     this.cmd = this.cmd.slice(0, -1);
   },
   backToReady() {
     this.mode = "ready";
+    this.page = 0;
+    this.libEditing = false;
+    this.libDelId = "";
     this.result = "";
     this.outLines = [];
     this.applyZoom(1);
     this.kbVisible = false;
+    this.swipeOk = true;
+  },
+  onSetBtn() {
+    if (this.mode === "ready" && this.page === 1 && this.libEditing) {
+      this.libSaveEdit();
+      return;
+    }
+    this.goSettings();
   },
   goSettings() {
     router.push({ uri: "pages/settings" });
   },
   // 结果页拦截右滑退出，返回请点左上角「返回」。
+  // 快捷页：编辑中先退编辑；列表则切回命令页；都不直接退出。
   onBackPress() {
     if (this.mode === "result") return true;
+    if (this.mode === "ready") {
+      if (this.libEditing) {
+        this.libCancelEdit();
+        return true;
+      }
+      if (this.page === 1) {
+        if (this.libActId) {
+          this.libActId = "";
+          return true;
+        }
+        this.setPage(0);
+        this.libDelId = "";
+        return true;
+      }
+    }
     return false;
   },
   onDestroy() {
@@ -402,7 +759,7 @@ export default {
   margin-bottom: 2px;
 }
 .kbbtn {
-  width: 64px;
+  width: 44px;
   height: 38px;
   border-radius: 10px;
   background-color: #1677ff;
@@ -410,32 +767,35 @@ export default {
   align-items: center;
 }
 .kbbtntext {
-  font-size: 21px;
+  font-size: 17px;
   color: #ffffff;
 }
 .kbspacer {
-  width: 64px;
+  width: 44px;
   height: 38px;
 }
 .brand {
   flex: 1;
-  font-size: 22px;
+  font-size: 14px;
   font-weight: bold;
   lines: 1;
   color: #f5f7fa;
-  margin-left: 4px;
+  text-align: center;
 }
 .setbtn {
-  width: 54px;
+  width: 42px;
   height: 38px;
   border-radius: 10px;
   background-color: #2a2f3a;
   justify-content: center;
   align-items: center;
 }
+.setbtn-save {
+  background-color: #1677ff;
+}
 .setbtntext {
-  font-size: 20px;
-  color: #e6e6e6;
+  font-size: 17px;
+  color: #ffffff;
 }
 .center {
   flex: 1;
@@ -479,6 +839,19 @@ export default {
 }
 .ready {
   flex: 1;
+  flex-direction: column;
+}
+.swiper {
+  width: 100%;
+  height: 332px;
+  indicator-size: 6px;
+  indicator-bottom: 2px;
+  indicator-color: #2a3140;
+  indicator-selected-color: #4aa3ff;
+}
+.swpage {
+  width: 100%;
+  height: 100%;
   flex-direction: column;
 }
 .cmddisplay {
@@ -626,5 +999,169 @@ export default {
   border-radius: 10px;
   margin-left: 3px;
   margin-right: 3px;
+}
+.libwrap {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+}
+.libhead {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+}
+.libtitle {
+  font-size: 18px;
+  font-weight: bold;
+  color: #c8ced8;
+}
+.libadd {
+  height: 32px;
+  padding-left: 8px;
+  padding-right: 8px;
+  border-radius: 8px;
+  background-color: #1677ff;
+  justify-content: center;
+  align-items: center;
+}
+.libaddtext {
+  font-size: 15px;
+  color: #ffffff;
+}
+.libscroll {
+  flex: 1;
+  width: 100%;
+}
+.liblist {
+  width: 100%;
+  flex-direction: column;
+}
+.librow {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  padding: 6px 2px;
+  border-bottom: 1px solid #232936;
+}
+.libmain {
+  flex: 1;
+  flex-direction: column;
+}
+.libname {
+  width: 100%;
+  font-size: 17px;
+  color: #f0f4fa;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+.libcmd {
+  width: 100%;
+  font-size: 12px;
+  color: #7f8998;
+  lines: 1;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+.librow-active {
+  background-color: #1a1f29;
+}
+.libact {
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+}
+.libbtn {
+  width: 30px;
+  height: 32px;
+  border-radius: 8px;
+  background-color: #2a2f3a;
+  justify-content: center;
+  align-items: center;
+  margin-left: 3px;
+  flex-shrink: 0;
+}
+.libbtntext {
+  font-size: 13px;
+  color: #c8ced8;
+}
+.libbtn-del {
+  background-color: #4a2328;
+}
+.libtip {
+  font-size: 12px;
+  color: #5f6875;
+  text-align: center;
+  margin-top: 4px;
+  margin-bottom: 6px;
+}
+.libconfirm {
+  flex-direction: column;
+  align-items: center;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  border-top: 1px solid #2a3140;
+}
+.libconfirmtext {
+  font-size: 15px;
+  color: #ffd77a;
+  lines: 1;
+  margin-bottom: 4px;
+}
+.libconfirmrow {
+  flex-direction: row;
+  width: 100%;
+}
+.libcbtn {
+  flex: 1;
+  height: 32px;
+  font-size: 15px;
+  color: #e6e6e6;
+  background-color: #2a2f3a;
+  border-radius: 8px;
+  margin-left: 3px;
+  margin-right: 3px;
+}
+.libcbtn-del {
+  background-color: #b83240;
+  color: #ffffff;
+}
+.libediterr {
+  font-size: 13px;
+  color: #ffd77a;
+  text-align: center;
+  lines: 1;
+  margin-bottom: 2px;
+}
+.libfield {
+  flex-direction: row;
+  align-items: center;
+  height: 32px;
+  margin-top: 3px;
+  padding-left: 6px;
+  padding-right: 6px;
+  border-radius: 8px;
+  background-color: #1a1f29;
+  border: 1px solid #232936;
+}
+.libfield-active {
+  border: 1px solid #1677ff;
+  background-color: #1e2634;
+}
+.libflabel {
+  font-size: 14px;
+  color: #8f9aa8;
+  width: 30px;
+  flex-shrink: 0;
+}
+.libfval {
+  flex: 1;
+  font-size: 15px;
+  color: #ffffff;
+  lines: 1;
+}
+.libfval-cmd {
+  font-size: 13px;
+  color: #9fe6c4;
 }
 </style>

@@ -15,17 +15,17 @@
       </div>
     </div>
     <div class="rows">
-      <scroll class="kscroll" scroll-x="{{true}}">
+      <scroll class="kscroll" scroll-x="{{true}}" @scroll="onRowScroll(0)" @scrollbottom="onRowBottom(0)" @touchstart="onRowStart(0)" @touchend="onRowEnd(0)">
         <div class="krow">
           <text class="key" for="{{k in row0}}" @click="press(k)">{{k}}</text>
         </div>
       </scroll>
-      <scroll class="kscroll" scroll-x="{{true}}">
+      <scroll class="kscroll" scroll-x="{{true}}" @scroll="onRowScroll(1)" @scrollbottom="onRowBottom(1)" @touchstart="onRowStart(1)" @touchend="onRowEnd(1)">
         <div class="krow">
           <text class="key" for="{{k in row1}}" @click="press(k)">{{k}}</text>
         </div>
       </scroll>
-      <scroll class="kscroll" scroll-x="{{true}}">
+      <scroll class="kscroll" scroll-x="{{true}}" @scroll="onRowScroll(2)" @scrollbottom="onRowBottom(2)" @touchstart="onRowStart(2)" @touchend="onRowEnd(2)">
         <div class="krow">
           <text class="key" for="{{k in row2}}" @click="press(k)">{{k}}</text>
         </div>
@@ -41,6 +41,10 @@ export default {
   data: {
     mode: "abc",
     caps: false,
+    // 每行横向滚动位置与「是否已滚到最右端」；有滚动条时 swipe 手势归键盘自己，
+    // 只有手指按下时该行已经在最右端，才允许父级 swiper 翻页（中途到底不算）。
+    rowX: [0, 0, 0],
+    rowEnd: [false, false, false],
   },
   computed: {
     modeLabel() {
@@ -89,6 +93,44 @@ export default {
     if (this.mode === "abc") this.mode = "num";
     else if (this.mode === "num") this.mode = "sym";
     else this.mode = "abc";
+    // 换键盘后每行重新从最左开始
+    this.rowX = [0, 0, 0];
+    this.rowEnd = [false, false, false];
+  },
+  scrollXOf(e) {
+    if (e && e.detail && e.detail.scrollX !== undefined) return Number(e.detail.scrollX) || 0;
+    if (e && e.scrollX !== undefined) return Number(e.scrollX) || 0;
+    return 0;
+  },
+  onRowScroll(i, e) {
+    const x = this.scrollXOf(e);
+    const prev = this.rowX[i] || 0;
+    if (x !== prev) {
+      const xs = this.rowX.slice();
+      xs[i] = x;
+      this.rowX = xs;
+      // 往回（左）滚动离开最右端：立即取消「到底」状态
+      if (x < prev - 0.5 && this.rowEnd[i]) {
+        const es = this.rowEnd.slice();
+        es[i] = false;
+        this.rowEnd = es;
+      }
+    }
+  },
+  onRowBottom(i) {
+    if (!this.rowEnd[i]) {
+      const es = this.rowEnd.slice();
+      es[i] = true;
+      this.rowEnd = es;
+    }
+  },
+  // 手指按下：把「这一刻该行是否已到底」报给父级，整次滑动按这个结果锁死
+  onRowStart(i) {
+    this.$emit("kbstate", { allow: !!this.rowEnd[i] });
+  },
+  onRowEnd(i) {
+    // 松手后再报一次：下一次手势开始前，父级就已是正确状态（避免翻页手势抢跑）
+    this.$emit("kbstate", { allow: !!this.rowEnd[i] });
   },
   press(k) {
     this.buzz();

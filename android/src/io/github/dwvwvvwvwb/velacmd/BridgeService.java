@@ -30,6 +30,7 @@ import com.xiaomi.xms.wearable.service.ServiceApi;
 import com.xiaomi.xms.wearable.tasks.OnFailureListener;
 import com.xiaomi.xms.wearable.tasks.OnSuccessListener;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.nio.charset.StandardCharsets;
@@ -43,7 +44,7 @@ import java.util.concurrent.Executors;
 
 /**
  * 常驻桥接服务：通过官方 xms-wearable SDK（经小米运动健康）与手环快应用通信。
- * 手环发来的 JSON 协议：status / bind / run。
+ * 手环发来的 JSON 协议：status / bind / run / liblist / libsave / libdel。
  */
 public class BridgeService extends Service {
     public static final String ACTION_START = "io.github.dwvwvvwvwb.velacmd.action.START";
@@ -620,7 +621,42 @@ public class BridgeService extends Service {
             sendJson(from, buildBind(id));
             return;
         }
+        // 快捷命令库：持久化只在手机端；手环打开快捷页时拉全量，手环上的增删改也回落到这里。
+        if ("liblist".equals(type)) {
+            sendJson(from, buildLibReply(id, "liblist", true, CommandStore.load(this)));
+            return;
+        }
+        if ("libsave".equals(type)) {
+            String itemId = req.optString("itemId", "");
+            String name = req.optString("name", "");
+            String cmd = req.optString("cmd", "");
+            JSONArray arr = CommandStore.saveItem(this, itemId, name, cmd);
+            BridgeLog.add(this, "收到 libsave id=" + itemId + " name=" + name
+                    + " -> " + (arr == null ? "拒绝（空值/超限）" : "已保存，共 " + arr.length() + " 条"));
+            sendJson(from, buildLibReply(id, "libsave", arr != null,
+                    arr != null ? arr : CommandStore.load(this)));
+            return;
+        }
+        if ("libdel".equals(type)) {
+            String itemId = req.optString("itemId", "");
+            JSONArray arr = CommandStore.delete(this, itemId);
+            BridgeLog.add(this, "收到 libdel itemId=" + itemId + " -> 剩余 " + arr.length() + " 条");
+            sendJson(from, buildLibReply(id, "libdel", true, arr));
+            return;
+        }
         BridgeLog.add(this, "收到未知类型 " + type + " id=" + id);
+    }
+
+    private JSONObject buildLibReply(String id, String type, boolean ok, JSONArray items) {
+        JSONObject r = new JSONObject();
+        try {
+            r.put("v", 1);
+            r.put("type", type);
+            r.put("id", id);
+            r.put("ok", ok);
+            r.put("items", items == null ? new JSONArray() : items);
+        } catch (Throwable ignored) {}
+        return r;
     }
 
     private JSONObject buildStatus(String id) {

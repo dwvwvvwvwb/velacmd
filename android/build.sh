@@ -39,8 +39,8 @@ echo "[1/7] aapt2 compile + link"
   --java "$OUT/gen" \
   --min-sdk-version 26 \
   --target-sdk-version 34 \
-  --version-code 5 \
-  --version-name 2.0.0 \
+  --version-code 7 \
+  --version-name 2.1.0 \
   --auto-add-overlay
 
 echo "[1.5/7] aidl"
