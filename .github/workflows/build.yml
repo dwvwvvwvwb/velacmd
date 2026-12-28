@@ -1,0 +1,336 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rpk:
+    name: RPK (Vela)
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.verify.outputs.version }}
+      code: ${{ steps.verify.outputs.code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: rpk/package-lock.json
+
+      - name: Restore release signing files
+        env:
+          PRIVATE_B64: ${{ secrets.RPK_SIGN_RELEASE_PRIVATE_B64 }}
+          CERT_B64: ${{ secrets.RPK_SIGN_RELEASE_CERTIFICATE_B64 }}
+          EXPECTED_FP: ${{ vars.RPK_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PRIVATE_B64" ] || [ -z "$CERT_B64" ]; then
+            echo "::error::缺少仓库 Secrets：RPK_SIGN_RELEASE_PRIVATE_B64 / RPK_SIGN_RELEASE_CERTIFICATE_B64（配置方法见 README 的 CI 章节）"
+            exit 1
+          fi
+          mkdir -p rpk/sign/release
+          printf '%s' "$PRIVATE_B64" | base64 -d > rpk/sign/release/private.pem
+          printf '%s' "$CERT_B64" | base64 -d > rpk/sign/release/certificate.pem
+          chmod 600 rpk/sign/release/private.pem
+          chmod 644 rpk/sign/release/certificate.pem
+
+          cert_pub=$(openssl x509 -in rpk/sign/release/certificate.pem -noout -pubkey | openssl sha256 | awk '{print $NF}')
+          key_pub=$(openssl pkey -in rpk/sign/release/private.pem -pubout | openssl sha256 | awk '{print $NF}')
+          if [ "$cert_pub" != "$key_pub" ]; then
+            echo "::error::RPK_SIGN_RELEASE_PRIVATE_B64 与 RPK_SIGN_RELEASE_CERTIFICATE_B64 不是同一对密钥"
+            exit 1
+          fi
+
+          fp=$(openssl x509 -in rpk/sign/release/certificate.pem -noout -fingerprint -sha256 | sed 's/^.*=//')
+          echo "Release certificate SHA-256: $fp"
+          if [ -n "$EXPECTED_FP" ]; then
+            got=$(printf '%s' "$fp" | tr 'a-f' 'A-F')
+            want=$(printf '%s' "$EXPECTED_FP" | tr 'a-f' 'A-F')
+            if [ "$got" != "$want" ]; then
+              echo "::error::证书指纹与仓库变量 RPK_CERT_SHA256 不一致：期望 $want，实际 $got（确认没有换错证书）"
+              exit 1
+            fi
+          fi
+
+      - name: Install dependencies
+        working-directory: rpk
+        run: npm ci --no-audit --no-fund --registry=https://registry.npmjs.org
+
+      - name: Build release RPK
+        working-directory: rpk
+        run: ./node_modules/.bin/aiot release
+
+      - name: Verify RPK
+        id: verify
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./rpk/src/manifest.json').versionName")
+          CODE=$(node -p "require('./rpk/src/manifest.json').versionCode")
+          PKG=$(node -p "require('./rpk/src/manifest.json').package")
+          RPK="rpk/dist/${PKG}.release.${VERSION}.rpk"
+          if [ ! -f "$RPK" ]; then
+            echo "::error::未找到构建产物 $RPK"
+            ls -la rpk/dist || true
+            exit 1
+          fi
+
+          rm -rf /tmp/rpk-verify && mkdir -p /tmp/rpk-verify
+          unzip -o -q "$RPK" manifest.json -d /tmp/rpk-verify
+          node - <<'NODE'
+          const fs = require('fs');
+          const src = JSON.parse(fs.readFileSync('rpk/src/manifest.json', 'utf8'));
+          const built = JSON.parse(fs.readFileSync('/tmp/rpk-verify/manifest.json', 'utf8'));
+          for (const k of ['package', 'versionName', 'versionCode']) {
+            if (String(src[k]) !== String(built[k])) {
+              console.error(`::error::包内 manifest.${k} 与源码不一致：源码=${src[k]}，包内=${built[k]}`);
+              process.exit(1);
+            }
+          }
+          console.log(`RPK OK: ${built.package} v${built.versionName} (${built.versionCode})`);
+          NODE
+
+          (cd rpk/dist && sha256sum "${PKG}.release.${VERSION}.rpk" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          SHA=$(sha256sum "$RPK" | awk '{print $1}')
+          {
+            echo "RPK_PATH=$RPK"
+            echo "RPK_NAME=$(basename "$RPK")"
+            echo "RPK_VERSION=$VERSION"
+            echo "RPK_CODE=$CODE"
+            echo "RPK_SHA256=$SHA"
+          } >> "$GITHUB_ENV"
+          {
+            echo "version=$VERSION"
+            echo "code=$CODE"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### VelaCmd RPK v${VERSION} (${CODE})"
+            echo ""
+            echo "- 文件：\`${PKG}.release.${VERSION}.rpk\`"
+            echo "- SHA-256：\`${SHA}\`"
+            echo "- 签名证书：与 APK 共用同一套证书（见 Restore release signing files 输出）"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload RPK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: velacmd-rpk-${{ env.RPK_VERSION }}-build.${{ github.run_number }}
+          path: |
+            ${{ env.RPK_PATH }}
+            rpk/dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  apk:
+    name: APK (Android)
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.verify.outputs.version }}
+      code: ${{ steps.verify.outputs.code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Restore release signing files
+        env:
+          PRIVATE_B64: ${{ secrets.RPK_SIGN_RELEASE_PRIVATE_B64 }}
+          CERT_B64: ${{ secrets.RPK_SIGN_RELEASE_CERTIFICATE_B64 }}
+          EXPECTED_FP: ${{ vars.RPK_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PRIVATE_B64" ] || [ -z "$CERT_B64" ]; then
+            echo "::error::缺少仓库 Secrets：RPK_SIGN_RELEASE_PRIVATE_B64 / RPK_SIGN_RELEASE_CERTIFICATE_B64（配置方法见 README 的 CI 章节）"
+            exit 1
+          fi
+          mkdir -p rpk/sign/release
+          printf '%s' "$PRIVATE_B64" | base64 -d > rpk/sign/release/private.pem
+          printf '%s' "$CERT_B64" | base64 -d > rpk/sign/release/certificate.pem
+          chmod 600 rpk/sign/release/private.pem
+          chmod 644 rpk/sign/release/certificate.pem
+
+          cert_pub=$(openssl x509 -in rpk/sign/release/certificate.pem -noout -pubkey | openssl sha256 | awk '{print $NF}')
+          key_pub=$(openssl pkey -in rpk/sign/release/private.pem -pubout | openssl sha256 | awk '{print $NF}')
+          if [ "$cert_pub" != "$key_pub" ]; then
+            echo "::error::RPK_SIGN_RELEASE_PRIVATE_B64 与 RPK_SIGN_RELEASE_CERTIFICATE_B64 不是同一对密钥"
+            exit 1
+          fi
+
+          fp=$(openssl x509 -in rpk/sign/release/certificate.pem -noout -fingerprint -sha256 | sed 's/^.*=//')
+          echo "Release certificate SHA-256: $fp"
+          if [ -n "$EXPECTED_FP" ]; then
+            got=$(printf '%s' "$fp" | tr 'a-f' 'A-F')
+            want=$(printf '%s' "$EXPECTED_FP" | tr 'a-f' 'A-F')
+            if [ "$got" != "$want" ]; then
+              echo "::error::证书指纹与仓库变量 RPK_CERT_SHA256 不一致：期望 $want，实际 $got（确认没有换错证书）"
+              exit 1
+            fi
+          fi
+
+      - name: Ensure Android SDK 34
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          BT="$SDK/build-tools/34.0.0"
+          PLATFORM="$SDK/platforms/android-34/android.jar"
+          if [ ! -x "$BT/aapt2" ] || [ ! -f "$PLATFORM" ]; then
+            SDKMGR=""
+            for c in "$SDK/cmdline-tools/latest/bin/sdkmanager" "$SDK"/cmdline-tools/*/bin/sdkmanager; do
+              if [ -x "$c" ]; then SDKMGR="$c"; break; fi
+            done
+            if [ -z "$SDKMGR" ] && command -v sdkmanager >/dev/null 2>&1; then
+              SDKMGR="$(command -v sdkmanager)"
+            fi
+            if [ -z "$SDKMGR" ]; then
+              echo "::error::找不到 sdkmanager，无法安装 Android SDK 34"
+              exit 1
+            fi
+            yes | "$SDKMGR" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
+            "$SDKMGR" --sdk_root="$SDK" "platforms;android-34" "build-tools;34.0.0"
+          fi
+          "$BT/aapt2" version
+          java -version
+
+      - name: Fetch Mi Wearable SDK
+        run: bash tools/fetch-xms-sdk.sh
+
+      - name: Build APK
+        run: bash android/build.sh
+
+      - name: Verify APK
+        id: verify
+        run: |
+          set -euo pipefail
+          APK="dist/VelaCmd.apk"
+          BT="${ANDROID_HOME}/build-tools/34.0.0"
+          if [ ! -f "$APK" ]; then
+            echo "::error::未找到构建产物 $APK"
+            ls -la dist || true
+            exit 1
+          fi
+
+          badging=$("$BT/aapt2" dump badging "$APK" | sed -n '1p')
+          echo "$badging"
+          case "$badging" in
+            package:*name=\'io.github.dwvwvvwvwb.velacmd\'*) ;;
+            *) echo "::error::APK 包名不符：$badging"; exit 1 ;;
+          esac
+          version=$(printf '%s' "$badging" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          code=$(printf '%s' "$badging" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
+          if [ -z "$version" ] || [ -z "$code" ]; then
+            echo "::error::无法从 badging 解析版本：$badging"
+            exit 1
+          fi
+
+          cert_out=$("$BT/apksigner" verify --print-certs "$APK")
+          printf '%s\n' "$cert_out" | sed -n '1,6p'
+          got_fp=$(printf '%s\n' "$cert_out" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr 'A-F' 'a-f')
+          want_fp=$(openssl x509 -in rpk/sign/release/certificate.pem -noout -fingerprint -sha256 | sed 's/^.*=//' | tr -d ':' | tr 'A-F' 'a-f')
+          if [ "$got_fp" != "$want_fp" ]; then
+            echo "::error::APK 签名证书指纹与 rpk/sign/release 不一致：APK=$got_fp 证书=$want_fp"
+            exit 1
+          fi
+          echo "APK certificate SHA-256 OK: $want_fp"
+
+          (cd dist && sha256sum VelaCmd.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          SHA=$(sha256sum "$APK" | awk '{print $1}')
+          {
+            echo "APK_VERSION=$version"
+            echo "APK_CODE=$code"
+            echo "APK_SHA256=$SHA"
+          } >> "$GITHUB_ENV"
+          {
+            echo "version=$version"
+            echo "code=$code"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### VelaCmd APK v${version} (${code})"
+            echo ""
+            echo "- 文件：\`VelaCmd.apk\`"
+            echo "- SHA-256：\`${SHA}\`"
+            echo "- 签名证书 SHA-256：\`${want_fp}\`（与 RPK 一致）"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: velacmd-apk-${{ env.APK_VERSION }}-build.${{ github.run_number }}
+          path: |
+            dist/VelaCmd.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: GitHub Release
+    needs: [rpk, apk]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download RPK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: velacmd-rpk-${{ needs.rpk.outputs.version }}-build.${{ github.run_number }}
+          path: release-assets/rpk
+
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: velacmd-apk-${{ needs.apk.outputs.version }}-build.${{ github.run_number }}
+          path: release-assets/apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          rpk_ver="${{ needs.rpk.outputs.version }}"
+          apk_ver="${{ needs.apk.outputs.version }}"
+          if [ "$tag" != "v${rpk_ver}" ]; then
+            echo "::error::tag $tag 与 RPK manifest versionName ${rpk_ver} 不一致（应为 v${rpk_ver}）"
+            exit 1
+          fi
+          mv release-assets/rpk/SHA256SUMS.txt release-assets/SHA256SUMS-rpk.txt
+          mv release-assets/apk/SHA256SUMS.txt release-assets/SHA256SUMS-apk.txt
+          rpk_file=$(find release-assets/rpk -maxdepth 1 -name '*.rpk' -print -quit)
+          if [ -z "$rpk_file" ] || [ ! -f "release-assets/apk/VelaCmd.apk" ]; then
+            echo "::error::发布文件不全"
+            find release-assets -type f
+            exit 1
+          fi
+          files=(
+            "$rpk_file"
+            "release-assets/apk/VelaCmd.apk"
+            "release-assets/SHA256SUMS-rpk.txt"
+            "release-assets/SHA256SUMS-apk.txt"
+          )
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${files[@]}" --clobber
+          else
+            gh release create "$tag" "${files[@]}" \
+              --title "VelaCmd v${rpk_ver}（RPK ${rpk_ver} / APK ${apk_ver}）" \
+              --generate-notes
+          fi

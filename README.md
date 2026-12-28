@@ -176,6 +176,30 @@ npx aiot release        # 产出 rpk/dist/*.rpk，使用 rpk/sign/release 证书
 
 或直接用 AIoT-IDE 打开 `rpk/` 构建。版本号在 `rpk/src/manifest.json`。注意：**不要随意更换包名或签名证书**，否则手机 App 与 RPK 不再匹配；要换就两端一起换，并重新生成 APK。
 
+### CI 自动构建（GitHub Actions，RPK + APK）
+
+仓库自带 `.github/workflows/build.yml`：每次 push（任意分支、tag）或手动 `workflow_dispatch` 触发，并行两个 job：
+
+- **RPK（Vela）**：`npm ci` → `./node_modules/.bin/aiot release`，校验包内 `manifest.json` 与源码一致，产出 `io.github.dwvwvvwvwb.velacmd.release.<version>.rpk`。
+- **APK（Android）**：`tools/fetch-xms-sdk.sh` 下载并校验小米穿戴 SDK → `android/build.sh`（aapt2 / aidl / javac / d8 / zipalign / apksigner），并核对 APK 签名证书指纹与 `rpk/sign/release/certificate.pem` 一致。runner 缺少 `platforms;android-34` / `build-tools;34.0.0` 时会用 sdkmanager 自动安装。
+
+两个 job 都会上传 artifact（含各自的 `SHA256SUMS.txt`，保留 30 天，在 Actions 运行页下载）。推送 `vX.Y.Z` tag 且与 `rpk/src/manifest.json` 的 `versionName` 一致时，会创建/更新 GitHub Release 并同时附上 RPK、APK 与两份校验文件（APK 版本号见 `android/build.sh`，目前为 2.1.0）。
+
+> **依赖安装说明**：`rpk/package-lock.json` 里的 `resolved` 已全部指向 `https://registry.npmjs.org/`（不要改回国内镜像地址，否则新版 npm 会以 `EALLOWREMOTE` 拒绝安装）；`npm ci` 使用官方源并严格按 lockfile 安装。`aiot-toolkit` 固定在 `package-lock.json` 的版本上。
+
+签名证书不入库，需在仓库 **Settings → Secrets and variables → Actions** 一次性配置（值必须是**单行 Base64**，不要把 PEM 原文直接粘进去）：
+
+| 类型 | 名称 | 值（本机执行） |
+|---|---|---|
+| Secret | `RPK_SIGN_RELEASE_PRIVATE_B64` | `base64 < rpk/sign/release/private.pem \| tr -d '\n'` |
+| Secret | `RPK_SIGN_RELEASE_CERTIFICATE_B64` | `base64 < rpk/sign/release/certificate.pem \| tr -d '\n'` |
+| Variable（可选） | `RPK_CERT_SHA256` | 当前证书指纹 `87:E1:16:0F:30:CD:16:DF:C2:FD:91:BC:60:3B:B2:94:34:59:53:E5:26:C2:45:A0:1C:62:CE:09:67:58:2D:80` |
+
+- 两个 job 共用同一对签名文件：工作流会检查私钥与证书是否成对，并在设置了 Variable `RPK_CERT_SHA256` 时核对证书指纹；APK 构建后还会用 `apksigner` 核对实际签名指纹，保证 APK 与 RPK 签名一致、且与已发布版本相同。
+- 用 `tools/gen-signing.sh` 重新生成证书后，两个 Secret 和 `RPK_CERT_SHA256` 要一起更新，并重新发布两端。
+- 恢复出的 `rpk/sign/release/` 只存在于本次 runner 的临时目录，构建结束即销毁；fork 仓库不会继承 Secrets，需要自己配置同一套证书（或同时更换两端的证书）。
+- 小米穿戴 SDK 仍不入库，由工作流里的 `tools/fetch-xms-sdk.sh` 现场下载并按 SHA-256 校验；官方链接失效时可在 Secret/Variable 之外改用 `XMS_DEMO_ZIP`，或在本地下载后自行构建。
+
 ### 手机 APK
 
 `android/build.sh` 使用 Android SDK 命令行工具（aapt2 / javac / d8 / zipalign / apksigner），不依赖 Gradle 或 AndroidX：

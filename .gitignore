@@ -14,6 +14,8 @@ android/libs/xms-wearable-lib*
 android/build/
 dist/
 rpk/dist/
+.temp_rpk/
+rpk/.temp_rpk/
 rpk/.build/
 *.apk
 *.rpk
